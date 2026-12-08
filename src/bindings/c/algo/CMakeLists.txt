@@ -4,7 +4,6 @@ set(ARGUS_C_ALGO_HEADERS
 
 set(ARGUS_C_ALGO_SOURCES
     src/algo.cpp
-    src/pch.hpp
 )
 
 argus_add_c_module(

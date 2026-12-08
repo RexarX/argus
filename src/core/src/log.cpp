@@ -1,61 +1,42 @@
-#include <pch.hpp>
-
 #include <argus/log.hpp>
 
-#include <atomic>
-#include <cstdio>
-#include <string_view>
-
-#if defined(__cpp_lib_print) && (__cpp_lib_print >= 202302L)
-#include <print>
-#define ARGUS_HAS_STD_PRINT 1
-#else
-#define ARGUS_HAS_STD_PRINT 0
-#endif
+#include <nostd/atomic.hpp>
+#include <nostd/io.hpp>
+#include <nostd/print.hpp>
+#include <nostd/string_view.hpp>
 
 namespace argus::log {
 
 namespace {
 
-std::atomic<Callback> g_custom_logger{nullptr};
+Callback g_custom_logger = nullptr;
 
-void default_log(Level level, std::string_view message) noexcept {
-    std::FILE* stream = level >= Level::WARN ? stderr : stdout;
-    const std::string_view level_str = to_string(level);
-
-#if ARGUS_HAS_STD_PRINT
-    std::println(stream, "[{}] {}", level_str, message);
-#else
-    std::fprintf(stream, "[%.*s] %.*s\n", static_cast<int>(level_str.size()),
-                 level_str.data(), static_cast<int>(message.size()),
-                 message.data());
-#endif
 }
 
-}  // namespace
-
 void set_custom_logger(Callback callback) noexcept {
-    g_custom_logger.store(callback, std::memory_order_relaxed);
+    nostd::atomic_store(&g_custom_logger, callback,
+                        nostd::Memory_Order::RELAXED);
 }
 
 void reset_custom_logger() noexcept {
-    g_custom_logger.store(nullptr, std::memory_order_relaxed);
+    set_custom_logger(nullptr);
 }
 
 bool has_custom_logger() noexcept {
-    return g_custom_logger.load(std::memory_order_relaxed) != nullptr;
+    return get_custom_logger() != nullptr;
 }
 
 Callback get_custom_logger() noexcept {
-    return g_custom_logger.load(std::memory_order_relaxed);
+    return nostd::atomic_load(&g_custom_logger, nostd::Memory_Order::RELAXED);
 }
 
-void log(Level level, std::string_view message) noexcept {
-    if (Callback custom = g_custom_logger.load(std::memory_order_relaxed)) {
-        custom(level, message);
+void log(Level level, nostd::String_View message) noexcept {
+    if (const Callback callback = get_custom_logger()) {
+        callback(level, message);
         return;
     }
-    default_log(level, message);
+    const auto stream = level >= Level::WARN ? nostd::STDERR : nostd::STDOUT;
+    nostd::println(stream, "[%] %", to_string(level), message);
 }
 
-}  // namespace argus::log
+}

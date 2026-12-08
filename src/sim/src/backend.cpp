@@ -1,30 +1,24 @@
-#include <pch.hpp>
-
 #include <argus/sim/backend.hpp>
 
-#include <argus/assert.hpp>
+#include <argus/detail/nostd_types.hpp>
 #include <argus/error.hpp>
 #include <dispatch.hpp>
 
-#include <algorithm>
-#include <array>
-#include <cstddef>
-#include <span>
+#include <nostd/slice.hpp>
 
 namespace argus::sim {
 
 namespace {
 
 struct Backend_List {
-    std::array<Backend, BACKEND_COUNT> items = {};
-    size_t count = 0;
+    usize count                  = 0;
+    Backend items[BACKEND_COUNT] = {};
 };
 
 [[nodiscard]] const Backend_List& compiled() noexcept {
     static const Backend_List list = [] {
         Backend_List out;
-        using Backend_Underlying = std::underlying_type_t<Backend>;
-        for (Backend_Underlying i = 0; i < BACKEND_COUNT; ++i) {
+        for (usize i = 0; i < BACKEND_COUNT; ++i) {
             const auto backend = static_cast<Backend>(i);
             if (backend_table(backend) != nullptr) {
                 out.items[out.count++] = backend;
@@ -35,7 +29,7 @@ struct Backend_List {
     return list;
 }
 
-}  // namespace
+}
 
 namespace callback {
 
@@ -60,7 +54,7 @@ const Backend_VTable* backend_table(Backend backend) noexcept {
 #else
             return nullptr;
 #endif
-        case CALLBACK:
+        case USER_CALLBACK:
             return &callback::TABLE;
         case COUNT:
             break;
@@ -68,26 +62,22 @@ const Backend_VTable* backend_table(Backend backend) noexcept {
     return nullptr;
 }
 
-auto compiled_backends() noexcept -> std::span<const Backend> {
+auto compiled_backends() noexcept -> nostd::Slice<const Backend> {
     const Backend_List& list = compiled();
-    return {list.items.data(), list.count};
+    return {.data = list.items, .size = list.count};
 }
 
-auto available_backends() noexcept -> std::span<const Backend> {
+auto available_backends() noexcept -> nostd::Slice<const Backend> {
     return compiled_backends();
-}
-
-bool available(Backend backend) noexcept {
-    return std::ranges::contains(available_backends(), backend);
 }
 
 auto preferred_backend() noexcept -> Result<Backend> {
     const auto available = available_backends();
-    if (available.empty()) [[unlikely]] {
-        return fail(Error::UNSUPPORTED,
-                    "No simulation backends are compiled in!");
+    if (nostd::is_empty(available)) [[unlikely]] {
+        return {.error = fail(Error::UNSUPPORTED,
+                              "No simulation backends are compiled in!")};
     }
-    return available.front();
+    return {.value = available[0]};
 }
 
-}  // namespace argus::sim
+}

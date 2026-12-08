@@ -9,15 +9,14 @@ target_include_directories(argus_c_argus INTERFACE
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 
-# Header-only. Link the modules argus.h includes so this target is enough
-# to compile it. BUILD_INTERFACE keeps the installed umbrella from requiring
-# the static archives when the shared library is what gets exported.
-target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::core>)
-if(TARGET argus_c_algo)
-  target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::algo>)
-endif()
-if(TARGET argus_c_sim)
-  target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::sim>)
+if(NOT ARGUS_BUILD_SHARED)
+  target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::core>)
+  if(TARGET argus_c_algo)
+    target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::algo>)
+  endif()
+  if(TARGET argus_c_sim)
+    target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::sim>)
+  endif()
 endif()
 
 if(ARGUS_ENABLE_INSTALL)

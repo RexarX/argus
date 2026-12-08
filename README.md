@@ -52,11 +52,12 @@ LiDAR and mirror parameter optimization
 
 ### Key Features
 
+- **Constrained 3D optimization** - seeded differential evolution for LiDAR and mirror placement, including mesh surface mounts and collision geometry
 - **Embree on CPU** - `ARGUS_ENABLE_EMBREE_BACKEND` fetches Embree 4.4.1 binaries at configure time
 - **C and Python bindings** - C API plus pybind11 3.x modules
 - **Modular build** - enable algorithm, simulation, gui and bindings independently
 - **Modern C++23**
-- **GUI** - custom gui module for easy visualization of algorithm and simulation
+- **GUI target** - buildable application stub
 
 ### Design Philosophy
 
@@ -71,17 +72,16 @@ LiDAR and mirror parameter optimization
 
 ## Modules
 
-| Module            | Description                                          | Default                              |
-| ----------------- | ---------------------------------------------------- | ------------------------------------ |
-| `core`            | Foundation, shared geometry, and the problem context | ON                                   |
-| `algo`            | Optimization algorithm                               | ON                                   |
-| `common`          | Common functionality shared between `sim` and `gui`  | ON                                   |
-| `sim`             | Simulation and the Embree backend                    | ON                                   |
-| `gui`             | GUI that uses raylib with imgui                      | ON* (when building as a top project) |
-| `argus`           | C++ umbrella header `argus.hpp`                      | ON                                   |
-| `gui`             | Custom GUI module for easy visualization             | ON                                   |
-| `bindings/c`      | C API for algo and sim                               | OFF                                  |
-| `bindings/python` | Python package `argus`                               | OFF                                  |
+| Module            | Description                                          | Default |
+| ----------------- | ---------------------------------------------------- | ------- |
+| `core`            | Foundation, shared geometry, and the problem context | ON      |
+| `algo`            | Optimization algorithm                               | ON      |
+| `common`          | Common functionality shared between `sim` and `gui`  | ON      |
+| `sim`             | Simulation and the Embree backend                    | ON      |
+| `argus`           | C++ umbrella header `argus.hpp`                      | ON      |
+| `gui`             | GUI application stub                                 | ON      |
+| `bindings/c`      | C API for algo and sim                               | OFF     |
+| `bindings/python` | Python package `argus`                               | OFF     |
 
 ```bash
 cmake --preset linux-gcc-debug -DARGUS_BUILD_SIM=OFF -DARGUS_BUILD_PYTHON_BINDINGS=OFF
@@ -109,6 +109,11 @@ cd argus
 ```
 
 ### Installing Dependencies
+
+
+Argus CMake targets enable `NOSTD_TYPES_NO_NAMESPACE` for C++ consumers.
+Define it before including any `nostd` header when compiling against Argus
+headers outside CMake.
 
 With `ARGUS_ENABLE_EMBREE_BACKEND=ON` (the default), CMake downloads the CPU archive from the [Embree v4.4.1 release](https://github.com/RenderKit/embree/releases/tag/v4.4.1) into `.cpm_cache/embree` and imports it. The first configure needs network access. Later configures reuse the archive. Turn the option off to skip the download.
 
@@ -193,13 +198,15 @@ cmake --preset linux-gcc-debug \
 | `ARGUS_ENABLE_EMBREE_BACKEND`                | ON                        | Fetch and link Embree 4.4.1 CPU binaries                            |
 | `ARGUS_BUILD_SIM`                            | ON (top-level)            | Simulation module                                                   |
 | `ARGUS_BUILD_COMMON`                         | ON                        | Application helpers. Static Assimp mesh loading                     |
-| `ARGUS_BUILD_GUI`                            | ON (top-level)            | `argus_gui` raylib and ImGui window                                 |
+| `ARGUS_BUILD_GUI`                            | ON (top-level)            | `argus_gui` application stub                                        |
 | `ARGUS_GUI_NFD_WAYLAND`                      | ON (Linux)                | nfd Wayland file dialogs; needs wayland-protocols at configure time |
 | `ARGUS_GUI_NFD_X11`                          | ON (Linux)                | nfd X11 file dialogs                                                |
 | `ARGUS_GUI_NFD_USE_SYSTEM_WAYLAND_PROTOCOLS` | ON (Linux, if Wayland on) | Use `/usr/share/wayland-protocols` instead of downloading XML       |
 | `ARGUS_WAYLAND_PROTOCOLS_DIR`                | empty (Linux)             | Override search path for system wayland-protocols XML               |
 | `ARGUS_BUILD_C_BINDINGS`                     | ON (top-level)            | C API                                                               |
 | `ARGUS_BUILD_PYTHON_BINDINGS`                | ON (top-level)            | pybind11 modules                                                    |
+| `ARGUS_BUILD_TESTS`                          | OFF                       | Build the doctest executable and register it with CTest             |
+| `ARGUS_USE_MIMALLOC`                         | ON                        | Use mimalloc through Argus’s default `nostd` allocator              |
 | `ARGUS_BUILD_EXAMPLES`                       | ON (top-level)            | `basic_example`, `basic_c_example`, `basic_python_example`          |
 | `ARGUS_BUILD_SHARED`                         | OFF                       | One shared library instead of static archives                       |
 | `ARGUS_DEVELOPER_MODE`                       | OFF                       | Sanitizers in Debug                                                 |
@@ -210,15 +217,27 @@ cmake --preset linux-gcc-debug \
 | `ARGUS_ENABLE_INSTALL`                       | OFF                       | Install rules and `argusConfig.cmake`                               |
 | `ARGUS_PYBIND11_VERSION`                     | `3.1.0`                   | CPM tag when find_package misses                                    |
 
-### Run the Example
+### Run Tests
+
+```bash
+cmake --preset linux-gcc-debug -DARGUS_BUILD_TESTS=ON
+cmake --build --preset linux-gcc-debug
+ctest --preset linux-gcc-debug --output-on-failure
+```
+
+### Run Examples
 
 ```bash
 cmake --preset linux-gcc-debug
-cmake --build --preset linux-gcc-debug --target basic_example
-./bin/examples/debug-linux-x64/basic_example
+cmake --build --preset linux-gcc-debug --target basic_example config_example scene_example bistro_example
+./bin/examples/debug-linux-x64/basic_example joint
+./bin/examples/debug-linux-x64/config_example configs/lidars/ouster-os0-32-rev7.1.json configs/mirrors/bistro.json
 ```
 
 On Windows the same target is `basic_example` under `bin/examples/debug-windows-x64/`. `basic_c_example` is the C API driver.
+
+`basic_example` accepts `mirror` (default), `lidar`, `joint`, or `mount`.
+It prints the search bounds and the change in covered target area. See the [device presets](configs/README.md) for hardware assumptions and the [Bistro guide](examples/BISTRO.md) for the scene and optimization commands.
 
 ```bash
 cmake --build --preset linux-gcc-debug --target basic_python_example
@@ -317,6 +336,88 @@ Installed files: `argusConfig.cmake`, `argusConfigVersion.cmake`, `argusTargets.
 ---
 
 ## Documentation
+
+### JSON scenes and device presets
+
+Use `<argus/scene_config.hpp>` with `argus::argus` or the static
+`argus::common` target for scene I/O. With
+simulation and algorithms enabled, `<argus/scene_placement.hpp>` and
+`argus::argus` also provide `prepare_scene`, `optimize_scene`, and
+`apply_scene_winner`. Pass an existing simulation instance and any scoring
+terms to `prepare_scene`. Apply a successful result explicitly, then call
+`save_scene_config` to persist it. Release the editable and prepared scene
+owners with `destroy`.
+
+Standalone presets use `<argus/lidar_config.hpp>` and `<argus/mirror_config.hpp>`.
+`load_lidar_config` and `load_mirror_config` return owned Argus records with
+absolute asset paths. Edit their fields, save with `save_lidar_config` or
+`save_mirror_config`, then release their buffers with `destroy`. Loading a
+preset of the other device kind returns `Error::INVALID`. Scene devices expose
+`config.lidar` and `config.mirror`, selected by `config.kind`.
+Temporary path buffers use nostd temporary storage. The application controls
+when that storage is reset. Returned records use the allocator supplied to load.
+
+A version 1 scene can look like this:
+
+```json
+{
+  "version": 1,
+  "environment": "meshes/room.obj",
+  "optimizer": { "method": "hybrid", "seed": 17, "batch_size": 4 },
+  "devices": [
+    {
+      "id": "scanner",
+      "config": {
+        "kind": "lidar",
+        "range": 25,
+        "scan_angle_scale": 1,
+        "pattern": { "horizontal_fov": 2, "vertical_fov": 0.8, "columns": 64, "rows": 16 },
+        "display": { "path": "meshes/lidar.obj", "scale": 1 }
+      },
+      "position": [1, 0.8, 2],
+      "orientation": [0, 0, 0],
+      "optimize": true,
+      "bounds": { "x": [0, 3], "pitch": [0, 0] }
+    }
+  ]
+}
+```
+
+- Position is in metres and orientation is `[yaw, pitch, roll]` in radians.
+  `bounds` accepts `x`, `y`, `z`, `yaw`, `pitch`, and `roll`, plus
+  `scan_angle_scale` and `range` for a LiDAR or `width` and `height` for
+  a mirror. Set `optimize` for each device. Omitted bounds retain authored
+  values and equal endpoints pin fields. Disabled devices keep their
+  authored placement and remain active in simulation and collision checks.
+- A mirror config uses `kind: "mirror"` with physical `width` and `height`.
+  A LiDAR can use `"pattern": { "path": "directions.json" }` with a separate
+  `{ "version": 1, "directions": [[0, 0, 1]] }` file of local unit vectors.
+  A preset contains `version` and one `config`. `import_device_preset`
+  copies the config, including any display or collider defaults, into a new
+  device. Asset paths resolve relative to their declaring file and are rebased
+  on Save As.
+- Collision checks default to enabled. For a LiDAR with the default collider,
+  the display mesh at its declared scale supplies the housing geometry.
+  Mirrors default to their physical rectangle. A custom `collider` in the
+  config can use `kind: "box"` or `"rectangle"` with `half_extent` and
+  optional `center`, `"sphere"` with `radius` and optional `center`, or
+  `"mesh"` with `path` and optional `solid`. The top-level
+  `environment_solid` flag defaults to false and requires a watertight,
+  consistently outward-oriented mesh when enabled.
+- An optional device `mount` specifies allowed `triangles` in imported mesh
+  order, a selected `triangle`, and barycentric `anchor: [u, v]`. Optional
+  `attachment` is a local point and defaults to the device origin. The
+  `sliding` defaults to false. `align_to_surface_normal` defaults to true for
+  each mounted LiDAR or mirror. Set it to false to retain the authored
+  orientation without surface-normal alignment. A disabled sliding device
+  stays at its saved anchor. Mounted position bounds constrain the resolved
+  world origin.
+- `optimizer` accepts `hybrid`, `adaptive_hybrid`,
+  `differential_evolution`, or `random`. Defaults are seed `0`,
+  `evaluations: 256`, `population: 16`, `mutation: 0.8`,
+  `crossover: 0.9`, and `batch_size: 1`. A supplied synchronous dispatcher
+  uses the batch limit. Without one, evaluations run inline. Optional positive
+  `worker_count` is saved for future use.
 
 - [Embree](https://github.com/RenderKit/embree) - CPU ray tracing used by the first backend
 - [Embree v4.4.1](https://github.com/RenderKit/embree/releases/tag/v4.4.1) - binaries CMake downloads

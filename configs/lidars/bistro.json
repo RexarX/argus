@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "config": {
+    "kind": "lidar",
+    "pattern": {
+      "horizontal_fov": 2,
+      "vertical_fov": 0.8,
+      "columns": 64,
+      "rows": 16
+    },
+    "range": 25,
+    "scan_angle_scale": 1,
+    "collider": {
+      "kind": "box",
+      "half_extent": [0.1, 0.08, 0.1]
+    }
+  }
+}

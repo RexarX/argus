@@ -1,38 +1,25 @@
 set(ARGUS_CORE_HEADERS
-    include/argus/utils/format.hpp
-    include/argus/utils/macro.hpp
-    include/argus/assert.hpp
+    include/argus/allocator.hpp
+    include/argus/detail/nostd_types.hpp
+    include/argus/utils/array.hpp
     include/argus/compiler.h
-    include/argus/compiler.hpp
     include/argus/core.hpp
     include/argus/error.hpp
     include/argus/lidar.hpp
     include/argus/log.hpp
     include/argus/math.hpp
-    include/argus/memory/aligned_alloc.hpp
-    include/argus/memory/arena.hpp
-    include/argus/memory/bump.hpp
-    include/argus/memory/common.hpp
-    include/argus/memory/offset.hpp
-    include/argus/memory/temporary_storage.hpp
     include/argus/mirror.hpp
     include/argus/platform.h
-    include/argus/platform.hpp
     include/argus/types.hpp
     include/argus/version.hpp
     include/argus/version_macros.h.in
 )
 
 set(ARGUS_CORE_SOURCES
-    src/assert.cpp
+    src/allocator.cpp
+    src/error.cpp
     src/lidar.cpp
     src/log.cpp
-    src/memory/aligned_alloc.cpp
-    src/memory/arena.cpp
-    src/memory/bump.cpp
-    src/memory/offset.cpp
-    src/memory/temporary_storage.cpp
-    src/pch.hpp
     src/version.cpp
 )
 
@@ -66,23 +53,14 @@ set_target_properties(argus_core PROPERTIES
 argus_apply_conventions(argus_core)
 argus_target_set_output_dirs(argus_core)
 argus_target_set_folder(argus_core "core")
-argus_target_add_pch(argus_core "${CMAKE_CURRENT_SOURCE_DIR}/src/pch.hpp")
 
-target_link_libraries(argus_core PUBLIC argus::lib::eigen)
+target_link_libraries(argus_core PUBLIC argus::lib::nostd)
 
 if(ARGUS_USE_MIMALLOC)
-  target_compile_definitions(argus_core PUBLIC ARGUS_USE_MIMALLOC)
+  target_compile_definitions(argus_core PRIVATE ARGUS_USE_MIMALLOC)
   target_link_libraries(argus_core PRIVATE argus::lib::mimalloc)
 endif()
 
-if(ARGUS_OVERRIDE_GLOBAL_ALLOC)
-  target_sources(argus_core PRIVATE src/memory/global_alloc.cpp)
-  target_compile_definitions(argus_core PUBLIC ARGUS_OVERRIDE_GLOBAL_ALLOC)
-endif()
-
-target_compile_definitions(argus_core PUBLIC
-    $<$<OR:$<CONFIG:Debug>,$<CONFIG:RelWithDebInfo>>:ARGUS_ENABLE_ASSERT>
-)
 
 target_include_directories(argus_core
     PUBLIC

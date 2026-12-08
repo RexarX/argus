@@ -1,7 +1,7 @@
 #pragma once
 
+#include <argus/platform.h>
 #include <argus/error.hpp>
-#include <argus/platform.hpp>
 #include <argus/sim/backend.hpp>
 
 namespace argus::sim {
@@ -9,18 +9,14 @@ namespace argus::sim {
 /// @brief Pointer-sized owner of one ray-tracing backend instance.
 struct Instance {
     void* ptr = nullptr;
-
-    /// @brief True if this handle is non-null.
-    /// @return `true` when `ptr != nullptr`
-    [[nodiscard]] constexpr explicit operator bool() const noexcept {
-        return ptr != nullptr;
-    }
-
-    [[nodiscard]] constexpr bool operator==(const Instance&) const noexcept =
-        default;
-    [[nodiscard]] constexpr bool operator!=(const Instance&) const noexcept =
-        default;
 };
+
+/// @brief Checks whether the handle names a backend object.
+/// @param handle Handle to check
+/// @return True when the stored pointer is non-null
+[[nodiscard]] constexpr bool is_valid(Instance handle) noexcept {
+    return handle.ptr != nullptr;
+}
 
 /// @brief Native API of this instance.
 /// @param instance Instance to query
@@ -46,4 +42,4 @@ struct Instance {
 /// @param instance Instance to destroy
 ARGUS_API void destroy(Instance instance) noexcept;
 
-}  // namespace argus::sim
+}

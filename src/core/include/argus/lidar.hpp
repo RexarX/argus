@@ -1,38 +1,47 @@
 #pragma once
 
-#include <argus/assert.hpp>
+#include <argus/detail/nostd_types.hpp>
+
+#include <argus/platform.h>
+#include <argus/allocator.hpp>
 #include <argus/math.hpp>
-#include <argus/platform.hpp>
 #include <argus/types.hpp>
 
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <memory_resource>
-#include <span>
-#include <vector>
+#include <nostd/array.hpp>
+#include <nostd/assert.hpp>
+#include <nostd/math.hpp>
+#include <nostd/slice.hpp>
 
 namespace argus {
 
 /// @brief Unit directions in the sensor frame.
 /// @details Sensor +Z is forward, +Y is up, and +X is right.
 struct Pattern {
-    std::pmr::vector<float3> directions{std::pmr::get_default_resource()};
+    nostd::Array<Float3> directions;
 };
 
-/// @brief Creates a pattern with provided allocator and optional initial size.
+/// @brief Creates a pattern with provided allocator.
 /// @param resource Memory resource to use for allocations
-/// @param count Optional initial size of the pattern
-/// @return Pattern with provided allocator and optional initial size
+/// @return Pattern with provided allocator
 [[nodiscard]] inline Pattern create_pattern_with(
-    std::pmr::memory_resource* resource, size_t count = 0) noexcept {
-    ARGUS_ASSERT(resource != nullptr);
-    return {.directions = std::pmr::vector<float3>{count, resource}};
+    nostd::Allocator allocator = get_default_allocator()) noexcept {
+    NOSTD_ASSERT(nostd::is_valid(allocator));
+    return {
+        .directions = {.allocator = allocator},
+    };
+}
+
+/// @brief Releases the buffers owned by this record.
+/// @param value Record to destroy
+/// @warning Asserts if `value` is null.
+inline void destroy(Pattern* value) noexcept {
+    NOSTD_ASSERT(value != nullptr);
+    nostd::destroy(&value->directions);
 }
 
 /// @brief Read-only view of a pattern.
 struct Pattern_View {
-    std::span<const float3> directions;
+    nostd::Slice<const Float3> directions;
 };
 
 /// @brief Creates a read-only view of a pattern.
@@ -49,10 +58,10 @@ struct Pattern_View {
 /// length, in meters. Angles in `orientation` are radians.
 struct Lidar {
     Pattern_View pattern;
-    float3 position = float3::Zero();
+    Float3 position;
     Orientation orientation;
-    float scale = 1.0F;
-    float distance = 0.0F;
+    f32 scale    = 0.0F;
+    f32 distance = 0.0F;
 };
 
 /// @brief Writes a uniform angular grid in the sensor frame.
@@ -70,9 +79,8 @@ struct Lidar {
 /// - If `vertical_fov == 0` and `rows != 1`.
 /// - If `columns * rows` overflows.
 /// - If `pattern` size is not `columns * rows`.
-ARGUS_API void fill_uniform_pattern(float fov, float vertical_fov,
-                                    uint32_t columns, uint32_t rows,
-                                    Pattern* pattern) noexcept;
+ARGUS_API void fill_uniform_pattern(f32 fov, f32 vertical_fov, u32 columns,
+                                    u32 rows, Pattern* pattern) noexcept;
 
 /// @brief World direction of one pattern sample.
 /// @details Applies `lidar.scale`, then `create_rotation_matrix` of the lidar
@@ -83,15 +91,15 @@ ARGUS_API void fill_uniform_pattern(float fov, float vertical_fov,
 /// @warning Asserts in next cases:
 /// - If `index` is outside `lidar.pattern`.
 /// - If the pattern sample is not unit length.
-[[nodiscard]] inline float3 get_ray_direction(const Lidar& lidar,
-                                              size_t index) noexcept {
-    ARGUS_ASSERT(index < lidar.pattern.directions.size());
-    const float3& sample = lidar.pattern.directions[index];
-    ARGUS_ASSERT(std::abs(sample.squaredNorm() - 1.0F) <= 1.0e-4F);
+[[nodiscard]] inline Float3 get_ray_direction(const Lidar& lidar,
+                                              usize index) noexcept {
+    NOSTD_ASSERT(index < lidar.pattern.directions.size);
+    const Float3& sample = lidar.pattern.directions[index];
+    NOSTD_ASSERT(nostd::abs(get_length_squared(sample) - 1.0F) <= 1.0e-4F);
 
-    const float3x3 frame = create_rotation_matrix(
+    const Float3x3 frame = create_rotation_matrix(
         lidar.orientation.yaw, lidar.orientation.pitch, lidar.orientation.roll);
     return frame * scale_angle(sample, lidar.scale);
 }
 
-}  // namespace argus
+}

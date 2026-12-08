@@ -1,132 +1,114 @@
-#include <pch.hpp>
-
 #include <argus/sim/scan.hpp>
 
-#include <argus/assert.hpp>
+#include <argus/allocator.hpp>
+#include <argus/detail/nostd_types.hpp>
 #include <argus/error.hpp>
 #include <argus/lidar.hpp>
 #include <argus/math.hpp>
-#include <argus/memory/temporary_storage.hpp>
 #include <argus/mirror.hpp>
-#include <argus/sim/scene.hpp>
+#include <argus/sim/scene/scene.hpp>
 
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
-#include <cstdint>
-#include <memory_resource>
-#include <span>
-#include <vector>
+#include <nostd/array.hpp>
+#include <nostd/assert.hpp>
+#include <nostd/math.hpp>
+#include <nostd/slice.hpp>
+#include <nostd/types.hpp>
 
 namespace argus::sim {
 
 namespace {
 
-constexpr size_t CHUNK = 256;
-constexpr float MIRROR_T_MIN = 1.0e-4F;
-constexpr float ORIGIN_OFFSET = 1.0e-3F;
+constexpr usize CHUNK       = 256;
+constexpr f32 MIRROR_T_MIN  = 1.0e-4f;
+constexpr f32 ORIGIN_OFFSET = 1.0e-3f;
 
 struct Frame {
-    float3 position = float3::Zero();
-    float3 tangent = float3::Zero();
-    float3 bitangent = float3::Zero();
-    float3 normal = float3::Zero();
-    float half_width = 0.0F;
-    float half_height = 0.0F;
-    uint16_t mirror = 0;
+    Float3 position;
+    Float3 tangent;
+    Float3 bitangent;
+    Float3 normal;
+    f32 half_width  = 0.0f;
+    f32 half_height = 0.0f;
+    u16 mirror      = 0;
 };
 
 struct Mirror_Hit {
-    float t = 0.0F;
-    uint16_t index = 0;
-    bool back = false;
+    f32 t       = 0.0f;
+    u16 index   = 0;
+    bool back   = false;
+    bool exists = false;
 };
 
 struct Shot {
     Ray ray;
-    float traveled = 0.0F;
-    uint16_t skip = 0;
-    uint16_t mirror = 0;
-    uint8_t bounces = 0;
+    f32 traveled  = 0.0f;
+    u16 skip      = 0;
+    u16 mirror    = 0;
+    u8 bounces    = 0;
     bool has_skip = false;
-    bool open = false;
+    bool open     = false;
 };
 
-[[nodiscard]] float facing(float3 direction, float3 normal) noexcept {
-    const float length_sq = normal.squaredNorm();
-    if (length_sq <= 1.0e-12F) {
-        return 0.0F;
-    }
-    normal /= std::sqrt(length_sq);
-    if (normal.dot(direction) > 0.0F) {
-        normal = -normal;
-    }
-    return (-direction).dot(normal);
+[[nodiscard]] f32 facing(Float3 direction, Float3 normal) noexcept {
+    const f32 length_sq = get_length_squared(normal);
+    if (length_sq <= 1.0e-12f) return 0.0F;
+    normal = normal / nostd::sqrt(length_sq);
+    if (dot(normal, direction) > 0.0F) normal = -normal;
+    return dot(-direction, normal);
 }
 
-[[nodiscard]] bool nearest_mirror(const Ray& ray, std::span<const Frame> frames,
-                                  uint16_t skip, bool has_skip, float limit,
-                                  Mirror_Hit* hit) noexcept {
-    bool found = false;
-    float best = limit;
-    for (size_t index = 0; index < frames.size(); ++index) {
-        if (has_skip && index == skip) {
-            continue;
-        }
+[[nodiscard]] Mirror_Hit nearest_mirror(const Ray& ray,
+                                        nostd::Slice<const Frame> frames,
+                                        u16 skip, bool has_skip,
+                                        f32 limit) noexcept {
+    Mirror_Hit hit;
+    f32 best = limit;
+    for (usize index = 0; index < frames.size; ++index) {
+        if (has_skip && index == skip) continue;
         const Frame& frame = frames[index];
-        if (frame.half_width <= 0.0F || frame.half_height <= 0.0F) {
+        if (frame.half_width <= 0.0f || frame.half_height <= 0.0f) continue;
+
+        const f32 denom = dot(ray.direction, frame.normal);
+        if (nostd::abs(denom) <= 1.0e-8f) continue;
+        const f32 t = dot(frame.position - ray.origin, frame.normal) / denom;
+        if (t <= MIRROR_T_MIN || t >= best) continue;
+
+        const Float3 point    = ray.origin + ray.direction * t;
+        const Float3 relative = point - frame.position;
+        const f32 along       = dot(relative, frame.tangent);
+        const f32 across      = dot(relative, frame.bitangent);
+        if (nostd::abs(along) > frame.half_width ||
+            nostd::abs(across) > frame.half_height) {
             continue;
         }
 
-        const float denom = ray.direction.dot(frame.normal);
-        if (std::abs(denom) <= 1.0e-8F) {
-            continue;
-        }
-        const float t = (frame.position - ray.origin).dot(frame.normal) / denom;
-        if (t <= MIRROR_T_MIN || t >= best) {
-            continue;
-        }
-
-        const float3 point = ray.origin + ray.direction * t;
-        const float3 relative = point - frame.position;
-        const float along = relative.dot(frame.tangent);
-        const float across = relative.dot(frame.bitangent);
-        if (std::abs(along) > frame.half_width ||
-            std::abs(across) > frame.half_height) {
-            continue;
-        }
-
-        best = t;
-        hit->t = t;
-        hit->index = static_cast<uint16_t>(index);
-        hit->back = denom > 0.0F;
-        found = true;
+        best       = t;
+        hit.t      = t;
+        hit.index  = static_cast<u16>(index);
+        hit.back   = denom > 0.0F;
+        hit.exists = true;
     }
-    return found;
+    return hit;
 }
 
-[[nodiscard]] bool reflect(Shot* shot, const Frame& frame, float t,
-                           uint16_t index) noexcept {
-    float3 direction =
+[[nodiscard]] bool reflect(Shot* shot, const Frame& frame, f32 t,
+                           u16 index) noexcept {
+    Float3 direction =
         shot->ray.direction -
-        2.0F * shot->ray.direction.dot(frame.normal) * frame.normal;
-    const float length_sq = direction.squaredNorm();
-    if (length_sq <= 1.0e-12F) {
-        return false;
-    }
-    direction /= std::sqrt(length_sq);
-    if (t + ORIGIN_OFFSET >= shot->ray.max_distance) {
-        return false;
-    }
+        2.0F * dot(shot->ray.direction, frame.normal) * frame.normal;
+    const f32 length_sq = get_length_squared(direction);
+    if (length_sq <= 1.0e-12f) return false;
+    direction = direction / nostd::sqrt(length_sq);
+    if (t + ORIGIN_OFFSET >= shot->ray.max_distance) return false;
 
-    const float3 point = shot->ray.origin + shot->ray.direction * t;
-    shot->ray.origin = point + direction * ORIGIN_OFFSET;
+    const Float3 point  = shot->ray.origin + shot->ray.direction * t;
+    shot->ray.origin    = point + direction * ORIGIN_OFFSET;
     shot->ray.direction = direction;
     shot->ray.max_distance -= t + ORIGIN_OFFSET;
     shot->traveled += t + ORIGIN_OFFSET;
-    shot->bounces = static_cast<uint8_t>(shot->bounces + 1U);
-    shot->skip = index;
-    shot->mirror = frame.mirror;
+    shot->bounces  = static_cast<u8>(shot->bounces + 1u);
+    shot->skip     = index;
+    shot->mirror   = frame.mirror;
     shot->has_skip = true;
     return true;
 }
@@ -136,78 +118,70 @@ void write_scene(Hit* dst, const Hit& scene_hit, const Shot& shot) noexcept {
         *dst = {};
         return;
     }
-    *dst = scene_hit;
+
+    *dst          = scene_hit;
     dst->distance = shot.traveled + scene_hit.distance;
-    dst->bounces = shot.bounces;
-    dst->mirror = shot.bounces == 0 ? uint16_t{0} : shot.mirror;
-    dst->facing = facing(shot.ray.direction, scene_hit.normal);
+    dst->bounces  = shot.bounces;
+    dst->mirror   = shot.bounces == 0 ? u16{0} : shot.mirror;
+    dst->facing   = facing(shot.ray.direction, scene_hit.normal);
 }
 
 [[nodiscard]] auto cast_lidar(Scene scene, const Lidar& lidar,
-                              std::span<const Frame> frames,
-                              uint8_t max_bounces, std::span<Hit> hits) noexcept
-    -> Result<void> {
-    const size_t count = lidar.pattern.directions.size();
-    ARGUS_ASSERT(hits.size() == count);
-    if (count == 0) {
-        return {};
-    }
+                              const Float3x3& pose,
+                              nostd::Slice<const Frame> frames, u8 max_bounces,
+                              nostd::Slice<Hit> hits) noexcept -> Result<void> {
+    const usize count = lidar.pattern.directions.size;
+    NOSTD_ASSERT(hits.size == count);
+    if (count == 0) return {};
 
-    const float3x3 pose = create_rotation_matrix(
-        lidar.orientation.yaw, lidar.orientation.pitch, lidar.orientation.roll);
-    for (size_t base = 0; base < count; base += CHUNK) {
-        const size_t batch = std::min(CHUNK, count - base);
+    for (usize base = 0; base < count; base += CHUNK) {
+        const usize batch = nostd::min(CHUNK, count - base);
         Shot shots[CHUNK] = {};
-        for (size_t index = 0; index < batch; ++index) {
-            const float3& sample = lidar.pattern.directions[base + index];
-            ARGUS_ASSERT(std::abs(sample.squaredNorm() - 1.0F) <= 1.0e-4F);
-            Shot& shot = shots[index];
-            shot.ray.origin = lidar.position;
-            shot.ray.direction = pose * scale_angle(sample, lidar.scale);
+        for (usize index = 0; index < batch; ++index) {
+            const Float3& sample = lidar.pattern.directions[base + index];
+            NOSTD_ASSERT(nostd::abs(get_length_squared(sample) - 1.0f) <=
+                         1.0e-4f);
+            Shot& shot            = shots[index];
+            shot.ray.origin       = lidar.position;
+            shot.ray.direction    = pose * scale_angle(sample, lidar.scale);
             shot.ray.max_distance = lidar.distance;
-            shot.traveled = 0.0F;
-            shot.skip = 0;
-            shot.mirror = 0;
-            shot.bounces = 0;
-            shot.has_skip = false;
-            shot.open = true;
+            shot.traveled         = 0.0f;
+            shot.skip             = 0;
+            shot.mirror           = 0;
+            shot.bounces          = 0;
+            shot.has_skip         = false;
+            shot.open             = true;
         }
 
         while (true) {
-            Ray rays[CHUNK] = {};
+            Ray rays[CHUNK]   = {};
             Hit traced[CHUNK] = {};
-            size_t slot[CHUNK] = {};
-            size_t active = 0;
-            for (size_t index = 0; index < batch; ++index) {
-                if (!shots[index].open) {
-                    continue;
-                }
+            usize slot[CHUNK] = {};
+            usize active      = 0;
+            for (usize index = 0; index < batch; ++index) {
+                if (!shots[index].open) continue;
                 slot[active] = index;
                 rays[active] = shots[index].ray;
                 ++active;
             }
-            if (active == 0) {
-                break;
-            }
+            if (active == 0) break;
 
-            const auto result = trace(scene, std::span{rays, active},
-                                      std::span{traced, active});
-            if (!result) [[unlikely]] {
-                return fail(result.error(),
-                            "Scene trace failed during mirror bounce!");
+            const auto result = trace(scene, {.data = rays, .size = active},
+                                      {.data = traced, .size = active});
+            if (!is_success(result)) [[unlikely]] {
+                return result;
             }
 
             bool pending = false;
-            for (size_t index = 0; index < active; ++index) {
-                Shot& shot = shots[slot[index]];
-                Hit& dst = hits[base + slot[index]];
+            for (usize index = 0; index < active; ++index) {
+                Shot& shot           = shots[slot[index]];
+                Hit& dst             = hits[base + slot[index]];
                 const Hit& scene_hit = traced[index];
-                const float limit =
+                const f32 limit =
                     scene_hit.hit ? scene_hit.distance : shot.ray.max_distance;
-                Mirror_Hit mirror;
-                const bool blocked = nearest_mirror(
-                    shot.ray, frames, shot.skip, shot.has_skip, limit, &mirror);
-                if (!blocked) {
+                const auto mirror = nearest_mirror(shot.ray, frames, shot.skip,
+                                                   shot.has_skip, limit);
+                if (!mirror.exists) {
                     write_scene(&dst, scene_hit, shot);
                     shot.open = false;
                     continue;
@@ -215,69 +189,92 @@ void write_scene(Hit* dst, const Hit& scene_hit, const Shot& shot) noexcept {
                 if (mirror.back || shot.bounces >= max_bounces ||
                     !reflect(&shot, frames[mirror.index], mirror.t,
                              mirror.index)) {
-                    dst = {};
+                    dst       = {};
                     shot.open = false;
                     continue;
                 }
                 pending = true;
             }
-            if (!pending) {
-                break;
-            }
+            if (!pending) break;
         }
     }
     return {};
 }
 
-}  // namespace
+}
 
-size_t get_ray_count(std::span<const Lidar> lidars) noexcept {
-    size_t rays = 0;
+usize get_ray_count(nostd::Slice<const Lidar> lidars) noexcept {
+    usize rays = 0;
     for (const Lidar& lidar : lidars) {
-        const size_t count = lidar.pattern.directions.size();
-        ARGUS_ASSERT(rays <= SIZE_MAX - count);
+        const usize count = lidar.pattern.directions.size;
+        NOSTD_ASSERT(rays <= nostd::USIZE_MAX - count);
         rays += count;
     }
     return rays;
 }
 
-auto cast(Scene scene, std::span<const Lidar> lidars,
-          std::span<const Mirror> mirrors, uint8_t max_bounces,
-          std::span<Hit> hits) noexcept -> Result<void> {
-    ARGUS_ASSERT(scene.ptr != nullptr);
-    ARGUS_ASSERT(hits.size() == get_ray_count(lidars));
-    ARGUS_ASSERT(mirrors.size() <= UINT16_MAX);
+auto cast(Scene scene, nostd::Slice<const Lidar> lidars,
+          nostd::Slice<const Mirror> mirrors, u8 max_bounces,
+          nostd::Slice<Hit> hits) noexcept -> Result<void> {
+    return cast(scene, lidars, mirrors, max_bounces, hits, {}, {});
+}
 
-    auto temp = mem::get_temporary_resource();
-    std::pmr::vector<Frame> frames{&temp};
-    frames.reserve(mirrors.size());
-    for (size_t index = 0; index < mirrors.size(); ++index) {
+auto cast(Scene scene, nostd::Slice<const Lidar> lidars,
+          nostd::Slice<const Mirror> mirrors, u8 max_bounces,
+          nostd::Slice<Hit> hits, nostd::Slice<const Float3x3> lidar_rotations,
+          nostd::Slice<const Float3x3> mirror_rotations) noexcept
+    -> Result<void> {
+    NOSTD_ASSERT(scene.ptr != nullptr);
+    NOSTD_ASSERT(hits.size == get_ray_count(lidars));
+    NOSTD_ASSERT(mirrors.size <= nostd::U16_MAX);
+    NOSTD_ASSERT(lidar_rotations.size == 0 ||
+                 lidar_rotations.size == lidars.size);
+    NOSTD_ASSERT(mirror_rotations.size == 0 ||
+                 mirror_rotations.size == mirrors.size);
+
+    nostd::Array<Frame> frames{.allocator = get_default_allocator()};
+    if (!nostd::try_reserve(&frames, mirrors.size)) {
+        return {.error = fail(Error::OUT_OF_MEMORY,
+                              "Could not allocate mirror frames!")};
+    }
+    for (usize index = 0; index < mirrors.size; ++index) {
         const Mirror& mirror = mirrors[index];
-        const float3x3 pose = create_rotation_matrix(mirror.orientation.yaw,
-                                                     mirror.orientation.pitch,
-                                                     mirror.orientation.roll);
+        const Float3x3 pose =
+            mirror_rotations.size != 0
+                ? mirror_rotations[index]
+                : create_rotation_matrix(mirror.orientation.yaw,
+                                         mirror.orientation.pitch,
+                                         mirror.orientation.roll);
         Frame frame;
-        frame.position = mirror.position;
-        frame.tangent = pose.col(0);
-        frame.bitangent = pose.col(1);
-        frame.normal = pose.col(2);
-        frame.half_width = mirror.extent.width * 0.5F;
-        frame.half_height = mirror.extent.height * 0.5F;
-        frame.mirror = static_cast<uint16_t>(index);
-        frames.push_back(frame);
+        frame.position    = mirror.position;
+        frame.tangent     = pose.columns[0];
+        frame.bitangent   = pose.columns[1];
+        frame.normal      = pose.columns[2];
+        frame.half_width  = mirror.extent.width * 0.5f;
+        frame.half_height = mirror.extent.height * 0.5f;
+        frame.mirror      = static_cast<u16>(index);
+        nostd::append(&frames, frame);
     }
 
-    size_t offset = 0;
-    for (const Lidar& lidar : lidars) {
-        const size_t count = lidar.pattern.directions.size();
-        const auto cast = cast_lidar(scene, lidar, frames, max_bounces,
-                                     hits.subspan(offset, count));
-        if (!cast) [[unlikely]] {
-            return fail(cast.error(), "Lidar ray cast failed!");
+    usize offset = 0;
+    for (usize index = 0; index < lidars.size; ++index) {
+        const Lidar& lidar = lidars[index];
+        const auto pose = lidar_rotations.size != 0
+                              ? lidar_rotations[index]
+                              : create_rotation_matrix(lidar.orientation.yaw,
+                                                       lidar.orientation.pitch,
+                                                       lidar.orientation.roll);
+        const usize count = lidar.pattern.directions.size;
+        const auto cast   = cast_lidar(scene, lidar, pose, frames, max_bounces,
+                                       nostd::slice(hits, offset, count));
+        if (!is_success(cast)) [[unlikely]] {
+            nostd::destroy(&frames);
+            return {.error = cast.error};
         }
         offset += count;
     }
+    nostd::destroy(&frames);
     return {};
 }
 
-}  // namespace argus::sim
+}

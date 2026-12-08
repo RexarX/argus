@@ -17,3 +17,7 @@ SpacesBeforeTrailingComments: 2
 
 SortIncludes: true
 IncludeBlocks: Preserve
+
+AlignConsecutiveAssignments: Consecutive
+
+FixNamespaceComments: false

@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "config": {
+    "kind": "lidar",
+    "pattern": {
+      "horizontal_fov": 6.279694649,
+      "vertical_fov": 0.34906585,
+      "columns": 1800,
+      "rows": 16
+    },
+    "range": 100,
+    "scan_angle_scale": 1,
+    "display": {
+      "path": "../../assets/models/lidar/velodyne-vlp-16.glb",
+      "scale": 1
+    },
+    "collider": {
+      "kind": "box",
+      "center": [0, -0.00195, 0],
+      "half_extent": [0.05165, 0.03585, 0.05165]
+    }
+  }
+}

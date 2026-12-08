@@ -4,6 +4,8 @@ set(ARGUS_ALGO_HEADERS
     include/argus/context.hpp
     include/argus/coverage.hpp
     include/argus/optimize.hpp
+    include/argus/placement.hpp
+    include/argus/scene_placement.hpp
     include/argus/target.hpp
     include/argus/workspace.hpp
 )
@@ -11,7 +13,6 @@ set(ARGUS_ALGO_HEADERS
 set(ARGUS_ALGO_SOURCES
     src/coverage.cpp
     src/optimize.cpp
-    src/pch.hpp
     src/target.cpp
 )
 
@@ -29,7 +30,6 @@ set_target_properties(argus_algo PROPERTIES
 argus_apply_conventions(argus_algo)
 argus_target_set_output_dirs(argus_algo)
 argus_target_set_folder(argus_algo "algo")
-argus_target_add_pch(argus_algo "${CMAKE_CURRENT_SOURCE_DIR}/src/pch.hpp")
 
 target_include_directories(argus_algo
     PUBLIC
@@ -42,6 +42,15 @@ target_include_directories(argus_algo
 target_link_libraries(argus_algo PUBLIC argus::core)
 if(TARGET argus_sim)
   target_link_libraries(argus_algo PUBLIC argus::sim)
+  target_compile_definitions(argus_algo PUBLIC ARGUS_ENABLE_SIM)
+  target_sources(argus_algo PRIVATE src/placement.cpp src/collision.cpp)
+  target_link_libraries(argus_algo PRIVATE argus::lib::fcl)
+endif()
+
+if(TARGET argus_common AND TARGET argus_sim)
+  target_link_libraries(argus_algo PUBLIC argus::common)
+  target_compile_definitions(argus_algo PUBLIC ARGUS_ENABLE_SCENE_PLACEMENT)
+  target_sources(argus_algo PRIVATE src/scene_placement.cpp)
 endif()
 
 if(ARGUS_ENABLE_INSTALL)

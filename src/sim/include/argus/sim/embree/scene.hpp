@@ -1,15 +1,22 @@
 #pragma once
 
+#include <argus/detail/nostd_types.hpp>
+
+#include <argus/platform.h>
 #include <argus/error.hpp>
-#include <argus/platform.hpp>
-#include <argus/sim/embree/instance.hpp>
 #include <argus/types.hpp>
 
-#include <span>
+#include <nostd/slice.hpp>
 
 struct RTCSceneTy;
 
-namespace argus::sim::embree {
+namespace argus::sim {
+
+struct Backend_VTable;
+
+namespace embree {
+
+struct Instance;
 
 /// @brief Embree scene.
 /// @details First field is the function table the portable `sim::Scene`
@@ -18,7 +25,7 @@ namespace argus::sim::embree {
 /// buffers, not beside them.
 struct Scene {
     const Backend_VTable* table = nullptr;
-    RTCSceneTy* rtc_scene = nullptr;
+    RTCSceneTy* rtc_scene       = nullptr;
 };
 
 /// @brief Creates a scene of `mesh` on `instance`.
@@ -47,8 +54,10 @@ ARGUS_API void destroy(Scene* scene) noexcept;
 /// - If `scene` is null.
 /// - If `scene->rtc_scene` is null.
 /// - If `rays` and `hits` differ in size.
-[[nodiscard]] ARGUS_API auto trace(Scene* scene, std::span<const Ray> rays,
-                                   std::span<Hit> hits) noexcept
+[[nodiscard]] ARGUS_API auto trace(Scene* scene, nostd::Slice<const Ray> rays,
+                                   nostd::Slice<Hit> hits) noexcept
     -> Result<void>;
 
-}  // namespace argus::sim::embree
+}
+
+}

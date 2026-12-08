@@ -1,15 +1,13 @@
 #pragma once
 
-#include <memory_resource>
+#include <nostd/mem/allocator.hpp>
 
 namespace argus {
 
 /// @brief Settings for algorithm allocations that outlive the call.
-/// @details Scratch that dies before the function returns comes from temporary
-/// storage, not from `allocator`.
+/// @details Scratch buffers use the Argus default allocator.
 struct Context {
-    /// Resource for returned containers. Must be non-null.
-    std::pmr::memory_resource* allocator = std::pmr::get_default_resource();
+    nostd::Allocator allocator;
 };
 
-}  // namespace argus
+}

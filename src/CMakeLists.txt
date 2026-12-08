@@ -6,12 +6,12 @@ if(ARGUS_BUILD_SIM)
   add_subdirectory(sim)
 endif()
 
-if(ARGUS_BUILD_ALGO)
-  add_subdirectory(algo)
-endif()
-
 if(ARGUS_BUILD_COMMON)
   add_subdirectory(common)
+endif()
+
+if(ARGUS_BUILD_ALGO)
+  add_subdirectory(algo)
 endif()
 
 if(ARGUS_BUILD_GUI)

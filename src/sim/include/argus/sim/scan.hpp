@@ -1,29 +1,29 @@
 #pragma once
 
+#include <argus/detail/nostd_types.hpp>
+
+#include <argus/platform.h>
 #include <argus/error.hpp>
 #include <argus/lidar.hpp>
 #include <argus/mirror.hpp>
-#include <argus/platform.hpp>
-#include <argus/sim/scene.hpp>
+#include <argus/sim/scene/scene.hpp>
 
-#include <cstddef>
-#include <cstdint>
-#include <span>
+#include <nostd/slice.hpp>
 
 namespace argus::sim {
 
 /// @brief Number of rays `cast` writes for `lidars`.
-/// @details Each lidar contributes `pattern.directions.size()` rays, in
+/// @details Each lidar contributes `pattern.directions.size` rays, in
 /// order. Mirrors contribute none.
 /// @param lidars Sensors to count
 /// @return Sum of the lidar pattern sizes
 /// @warning Asserts if the sum overflows.
-[[nodiscard]] ARGUS_API auto get_ray_count(
-    std::span<const Lidar> lidars) noexcept -> size_t;
+[[nodiscard]] ARGUS_API usize
+get_ray_count(nostd::Slice<const Lidar> lidars) noexcept;
 
 /// @brief Casts every lidar and reflects off every mirror.
 /// @details `hits` is one hit per pattern sample, lidars concatenated in
-/// span order. A lidar contributes `pattern.directions.size()` rays.
+/// span order. A lidar contributes `pattern.directions.size` rays.
 /// Directions come from the lidar pose (`create_rotation_matrix`) and
 /// `scale_angle`, computed once per lidar. Mirrors are analytic quads, not
 /// scene triangles.
@@ -42,12 +42,31 @@ namespace argus::sim {
 /// @return Nothing, or a recoverable `Error` from the backend
 /// @warning Asserts in next cases:
 /// - If `scene` is null.
-/// - If `mirrors` does not fit in `uint16_t`.
+/// - If `mirrors` does not fit in `u16`.
 /// - If `hits` size is not `ray_count(lidars)`.
 /// - If a pattern sample is not unit length.
-[[nodiscard]] ARGUS_API auto cast(Scene scene, std::span<const Lidar> lidars,
-                                  std::span<const Mirror> mirrors,
-                                  uint8_t max_bounces,
-                                  std::span<Hit> hits) noexcept -> Result<void>;
+[[nodiscard]] ARGUS_API auto cast(Scene scene, nostd::Slice<const Lidar> lidars,
+                                  nostd::Slice<const Mirror> mirrors,
+                                  u8 max_bounces,
+                                  nostd::Slice<Hit> hits) noexcept
+    -> Result<void>;
 
-}  // namespace argus::sim
+/// @brief Casts with explicit world rotations for lidars and mirrors.
+/// @details An empty rotation span uses the corresponding device angles.
+/// @param scene Scene to query
+/// @param lidars Sensors to cast
+/// @param mirrors Reflectors to trace
+/// @param max_bounces Maximum reflections per ray
+/// @param hits Output hits, one per lidar ray
+/// @param lidar_rotations World frames in lidar order
+/// @param mirror_rotations World frames in mirror order
+/// @return Nothing or a recoverable backend error
+/// @warning Asserts under the same conditions as cast, or for nonempty
+/// rotation spans of incorrect size.
+[[nodiscard]] ARGUS_API auto cast(
+    Scene scene, nostd::Slice<const Lidar> lidars,
+    nostd::Slice<const Mirror> mirrors, u8 max_bounces, nostd::Slice<Hit> hits,
+    nostd::Slice<const Float3x3> lidar_rotations,
+    nostd::Slice<const Float3x3> mirror_rotations) noexcept -> Result<void>;
+
+}

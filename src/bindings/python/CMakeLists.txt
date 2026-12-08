@@ -1,8 +1,6 @@
 set(_argus_python_sources
     argus/src/module.cpp
-    argus/src/pch.hpp
     core/src/log.cpp
-    core/src/assert.cpp
 )
 
 set(_argus_python_libs argus::core)
@@ -18,7 +16,11 @@ if(ARGUS_BUILD_SIM)
 endif()
 
 pybind11_add_module(argus_python ${_argus_python_sources})
-target_link_libraries(argus_python PRIVATE ${_argus_python_libs})
+if(ARGUS_BUILD_SHARED)
+  target_link_libraries(argus_python PRIVATE argus::argus)
+else()
+  target_link_libraries(argus_python PRIVATE ${_argus_python_libs})
+endif()
 
 # `argus.<abi>.pyd`. The ABI suffix is the CPython tag (for example
 # `.cp314-win_amd64`), not the argus version. Submodules are registered on
@@ -29,8 +31,6 @@ set_target_properties(argus_python PROPERTIES OUTPUT_NAME "argus")
 argus_apply_conventions(argus_python ALLOW_EXCEPTIONS)
 argus_target_set_output_dirs(argus_python CUSTOM_FOLDER python)
 argus_target_set_folder(argus_python "bindings/python")
-argus_target_add_pch(argus_python
-    "${CMAKE_CURRENT_SOURCE_DIR}/argus/src/pch.hpp")
 
 if(MSVC OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
     AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
@@ -47,4 +47,18 @@ target_include_directories(argus_python PRIVATE
 if(ARGUS_ENABLE_EMBREE_BACKEND AND TARGET argus_sim)
   argus_target_link_embree(argus_python)
   argus_target_copy_embree_runtime(argus_python)
+endif()
+argus_target_copy_windows_runtime(argus_python)
+
+if(ARGUS_DEVELOPER_MODE AND ARGUS_ENABLE_SANITIZERS AND ARGUS_SANITIZER_ADDRESS
+   AND CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+  get_filename_component(_msvc_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  file(GLOB _asan_runtime "${_msvc_bin}/clang_rt.asan_dynamic-*.dll")
+  if(_asan_runtime)
+    add_custom_command(TARGET argus_python POST_BUILD
+        COMMAND "$<$<CONFIG:Debug>:${CMAKE_COMMAND};-E;copy_if_different;${_asan_runtime};$<TARGET_FILE_DIR:argus_python>>"
+        COMMAND_EXPAND_LISTS
+        VERBATIM
+    )
+  endif()
 endif()

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <argus/detail/nostd_types.hpp>
+
 #include <argus/coverage.hpp>
 #include <argus/lidar.hpp>
 #include <argus/mirror.hpp>
@@ -7,11 +9,10 @@
 #include <argus/types.hpp>
 
 #ifdef ARGUS_ENABLE_SIM
-#include <argus/sim/scene.hpp>
+#include <argus/sim/scene/scene.hpp>
 #endif
 
-#include <cstdint>
-#include <span>
+#include <nostd/slice.hpp>
 
 namespace argus {
 
@@ -21,12 +22,12 @@ namespace argus {
 /// module is built. Fields with no `targets` entry stay at the value on the
 /// lidar or mirror. `terms` is the in-memory score configuration.
 struct Problem {
-    std::span<const Target> targets;
-    std::span<const Term> terms;
+    nostd::Slice<const Target> targets;
+    nostd::Slice<const Term> terms;
 #ifdef ARGUS_ENABLE_SIM
     sim::Scene scene;
 #endif
-    uint8_t max_bounces = 1;
+    u8 max_bounces = 0;
 };
 
 /// @brief Per-thread scratch for one objective evaluation.
@@ -37,11 +38,11 @@ struct Problem {
 /// long for `combine_union`.
 struct Workspace {
     const Problem* problem = nullptr;
-    std::span<Lidar> lidars;
-    std::span<Mirror> mirrors;
-    std::span<Hit> hits;
-    std::span<uint64_t> scratch;
+    nostd::Slice<Lidar> lidars;
+    nostd::Slice<Mirror> mirrors;
+    nostd::Slice<Hit> hits;
+    nostd::Slice<u64> scratch;
     void* user = nullptr;
 };
 
-}  // namespace argus
+}

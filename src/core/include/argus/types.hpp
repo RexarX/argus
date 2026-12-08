@@ -1,54 +1,64 @@
 #pragma once
 
-#include <argus/assert.hpp>
+#include <argus/detail/nostd_types.hpp>
+
+#include <argus/allocator.hpp>
 #include <argus/math.hpp>
 
-#include <cstdint>
-#include <memory_resource>
-#include <span>
-#include <vector>
+#include <nostd/array.hpp>
+#include <nostd/assert.hpp>
+#include <nostd/slice.hpp>
 
 namespace argus {
 
-/// @brief YAW, pitch, and roll in radians.
-/// @details YAW rotates about world +Y, pitch rises toward +Y, and roll
+/// @brief Yaw, pitch, and roll in radians.
+/// @details Yaw rotates about world +Y, pitch rises toward +Y, and roll
 /// twists about forward. YAW 0 and pitch 0 points forward along +Z.
 struct Orientation {
-    float yaw = 0.0F;
-    float pitch = 0.0F;
-    float roll = 0.0F;
-
-    [[nodiscard]] constexpr bool operator==(const Orientation&) const noexcept =
-        default;
-    [[nodiscard]] constexpr bool operator!=(const Orientation&) const noexcept =
-        default;
+    f32 yaw   = 0.0F;
+    f32 pitch = 0.0F;
+    f32 roll  = 0.0F;
 };
+
+[[nodiscard]] constexpr bool operator==(const Orientation& a,
+                                        const Orientation& b) noexcept {
+    return a.yaw == b.yaw && a.pitch == b.pitch && a.roll == b.roll;
+}
 
 /// @brief Owned triangle mesh.
 /// @details Vertices stay in the file's coordinate space. Winding is the
 /// file's winding after triangulation.
 struct Mesh {
-    std::pmr::vector<float3> vertices{std::pmr::get_default_resource()};
-    std::pmr::vector<uint3> triangles{std::pmr::get_default_resource()};
+    nostd::Array<Float3> vertices;
+    nostd::Array<Uint3> triangles;
 };
 
 /// @brief Created empty mesh whose containers use `allocator`.
-/// @param allocator Resource for `vertices` and `triangles`
+/// @param allocator Allocator for `vertices` and `triangles`
 /// @return Empty mesh
-/// @warning Asserts if `allocator` is null.
+/// @warning Asserts if `allocator` is invalid.
 [[nodiscard]] inline Mesh create_mesh_with(
-    std::pmr::memory_resource* allocator) noexcept {
-    ARGUS_ASSERT(allocator != nullptr);
+    nostd::Allocator allocator = get_default_allocator()) noexcept {
+    NOSTD_ASSERT(nostd::is_valid(allocator));
     return {
-        .vertices = std::pmr::vector<float3>{allocator},
-        .triangles = std::pmr::vector<uint3>{allocator},
+        .vertices  = {.allocator = allocator},
+        .triangles = {.allocator = allocator},
     };
+}
+
+/// @brief Releases the buffers owned by this record.
+/// @param value Record to destroy
+/// @warning Asserts if `value` is null.
+inline void destroy(Mesh* value) noexcept {
+    NOSTD_ASSERT(value != nullptr);
+    nostd::destroy(&value->vertices);
+    nostd::destroy(&value->triangles);
 }
 
 /// @brief Read-only view of `Mesh`
 struct Mesh_View {
-    std::span<const float3> vertices;
-    std::span<const uint3> triangles;
+    nostd::Slice<const Float3> vertices;
+    nostd::Slice<const Uint3> triangles;
 };
 
 /// @brief Creates a read-only view of `Mesh`.
@@ -63,13 +73,15 @@ struct Mesh_View {
 /// @details `direction` is a unit vector. `max_distance` is the farthest
 /// hit accepted along that direction.
 struct Ray {
-    float3 origin = float3::Zero();
-    float3 direction = float3::Zero();
-    float max_distance = 0.0F;
-
-    [[nodiscard]] bool operator==(const Ray&) const noexcept = default;
-    [[nodiscard]] bool operator!=(const Ray&) const noexcept = default;
+    Float3 origin;
+    Float3 direction;
+    f32 max_distance = 0.0F;
 };
+
+[[nodiscard]] constexpr bool operator==(const Ray& a, const Ray& b) noexcept {
+    return a.origin == b.origin && a.direction == b.direction &&
+           a.max_distance == b.max_distance;
+}
 
 /// @brief Closest intersection of one ray with a scene.
 /// @details `hit == false` leaves the other fields unspecified. `distance`
@@ -80,17 +92,21 @@ struct Ray {
 /// the mirror span of the last mirror reflected off, and is meaningful when
 /// `bounces > 0`.
 struct Hit {
-    float3 position = float3::Zero();
-    float3 normal = float3::Zero();
-    float distance = 0.0F;
-    float facing = 0.0F;
-    uint32_t primitive = 0;
-    uint16_t mirror = 0;
-    uint8_t bounces = 0;
-    bool hit = false;
-
-    [[nodiscard]] bool operator==(const Hit&) const noexcept = default;
-    [[nodiscard]] bool operator!=(const Hit&) const noexcept = default;
+    Float3 position;
+    Float3 normal;
+    f32 distance  = 0.0F;
+    f32 facing    = 0.0F;
+    u32 primitive = 0;
+    u16 mirror    = 0;
+    u8 bounces    = 0;
+    bool hit      = false;
 };
 
-}  // namespace argus
+[[nodiscard]] constexpr bool operator==(const Hit& a, const Hit& b) noexcept {
+    return a.position == b.position && a.normal == b.normal &&
+           a.distance == b.distance && a.facing == b.facing &&
+           a.primitive == b.primitive && a.mirror == b.mirror &&
+           a.bounces == b.bounces && a.hit == b.hit;
+}
+
+}

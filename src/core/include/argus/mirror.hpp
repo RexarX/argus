@@ -1,14 +1,15 @@
 #pragma once
 
+#include <argus/detail/nostd_types.hpp>
 #include <argus/math.hpp>
 #include <argus/types.hpp>
 
 namespace argus {
 
-/// @brief WIDTH and height of a rectangular mirror, in meters.
+/// @brief Width and height of a rectangular mirror, in meters.
 struct Extent {
-    float width = 0.0F;
-    float height = 0.0F;
+    f32 width  = 0.0F;
+    f32 height = 0.0F;
 };
 
 /// @brief One rectangular mirror.
@@ -16,9 +17,9 @@ struct Extent {
 /// (`create_rotation_matrix`): column 0 is the in-plane width axis, column 1
 /// is the height axis, and column 2 is the normal. Angles are radians.
 struct Mirror {
-    float3 position = float3::Zero();
+    Float3 position;
     Orientation orientation;
     Extent extent;
 };
 
-}  // namespace argus
+}

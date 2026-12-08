@@ -1,10 +1,10 @@
 #pragma once
 
+#include <argus/platform.h>
 #include <argus/version_macros.h>
-#include <argus/platform.hpp>
+#include <argus/detail/nostd_types.hpp>
 
 #include <compare>
-#include <cstdint>
 
 namespace argus {
 
@@ -12,17 +12,22 @@ namespace argus {
 /// @details `major` and `minor` are the compatibility key. `patch` is ignored
 /// by `compatible`.
 struct Version {
-    uint8_t major = 0;
-    uint8_t minor = 0;
-    uint16_t patch = 0;
-
-    [[nodiscard]] friend constexpr bool operator==(
-        const Version&, const Version&) noexcept = default;
-    [[nodiscard]] friend constexpr bool operator!=(
-        const Version&, const Version&) noexcept = default;
-    [[nodiscard]] friend constexpr auto operator<=>(
-        const Version&, const Version&) noexcept = default;
+    u8 major  = 0;
+    u8 minor  = 0;
+    u16 patch = 0;
 };
+
+[[nodiscard]] constexpr bool operator==(const Version& a,
+                                        const Version& b) noexcept {
+    return a.major == b.major && a.minor == b.minor && a.patch == b.patch;
+}
+
+[[nodiscard]] constexpr auto operator<=>(const Version& a,
+                                         const Version& b) noexcept {
+    if (a.major != b.major) return a.major <=> b.major;
+    if (a.minor != b.minor) return a.minor <=> b.minor;
+    return a.patch <=> b.patch;
+}
 
 /// @brief Gets the version of the headers visible to this translation unit.
 /// @return `Version` with `major`, `minor`, and `patch`
@@ -57,4 +62,4 @@ struct Version {
     return compatible(header_version(), linked_version());
 }
 
-}  // namespace argus
+}

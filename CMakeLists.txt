@@ -60,9 +60,9 @@ set(CMAKE_C_EXTENSIONS OFF)
 if(PROJECT_IS_TOP_LEVEL)
   if(MSVC OR (CMAKE_CXX_COMPILER_ID STREQUAL "Clang"
       AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC"))
-    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "/O2 /Ob2 /DNDEBUG /Zi"
+    set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "/O2 /Ob2 /DNDEBUG"
         CACHE STRING "Flags used by the CXX compiler during RELWITHDEBINFO builds." FORCE)
-    set(CMAKE_C_FLAGS_RELWITHDEBINFO "/O2 /Ob2 /DNDEBUG /Zi"
+    set(CMAKE_C_FLAGS_RELWITHDEBINFO "/O2 /Ob2 /DNDEBUG"
         CACHE STRING "Flags used by the C compiler during RELWITHDEBINFO builds." FORCE)
   elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
     set(CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O3 -g -DNDEBUG"
@@ -107,6 +107,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 option(ARGUS_BUILD_C_BINDINGS "Build C bindings" OFF)
 option(ARGUS_BUILD_PYTHON_BINDINGS "Build Python bindings" OFF)
+option(ARGUS_BUILD_TESTS "Build Argus tests" OFF)
 option(ARGUS_BUILD_EXAMPLES "Build examples" ${PROJECT_IS_TOP_LEVEL})
 option(ARGUS_BUILD_SHARED "Build argus as a shared library" OFF)
 option(ARGUS_DEVELOPER_MODE "Enable developer-focused build features (sanitizers)" OFF)
@@ -115,7 +116,6 @@ option(ARGUS_ENABLE_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
 option(ARGUS_ENABLE_INSTALL "Enable installation rules" OFF)
 option(ARGUS_ENABLE_EMBREE_BACKEND "Fetch and link the Embree CPU backend" ON)
 option(ARGUS_USE_MIMALLOC "Allocate through mimalloc" ON)
-option(ARGUS_OVERRIDE_GLOBAL_ALLOC "Replace global operator new and delete" ON)
 
 cmake_dependent_option(
     ARGUS_ENABLE_LTO_RELWITHDEBINFO "Enable LTO for RelWithDebInfo" OFF
@@ -234,6 +234,11 @@ add_subdirectory(src)
 
 if(ARGUS_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+if(ARGUS_BUILD_TESTS)
+  enable_testing()
+  add_subdirectory(tests)
 endif()
 
 if(ARGUS_ENABLE_INSTALL)

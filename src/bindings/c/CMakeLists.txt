@@ -30,7 +30,6 @@ function(argus_add_c_module)
   argus_target_set_output_dirs(${_target})
   argus_target_set_folder(${_target} "bindings/c")
 
-  argus_target_add_pch(${_target} "${CMAKE_CURRENT_SOURCE_DIR}/src/pch.hpp")
 
   target_include_directories(${_target}
       PUBLIC
@@ -80,13 +79,20 @@ set_target_properties(argus_c PROPERTIES EXPORT_NAME c)
 argus_target_set_folder(argus_c "bindings/c")
 
 foreach(_mod IN LISTS _argus_c_targets)
-  target_link_libraries(argus_c INTERFACE "$<LINK_ONLY:${_mod}>")
   argus_glue_copy_usage(argus_c INTERFACE "" ${_mod})
 endforeach()
 
-foreach(_cpp IN LISTS _argus_c_cpp_deps)
-  target_link_libraries(argus_c INTERFACE "$<LINK_ONLY:${_cpp}>")
-endforeach()
+if(ARGUS_BUILD_SHARED)
+  target_link_libraries(argus_c INTERFACE "$<LINK_ONLY:argus>")
+  target_compile_definitions(argus_c INTERFACE ARGUS_BUILD_SHARED)
+else()
+  foreach(_mod IN LISTS _argus_c_targets)
+    target_link_libraries(argus_c INTERFACE "$<LINK_ONLY:${_mod}>")
+  endforeach()
+  foreach(_cpp IN LISTS _argus_c_cpp_deps)
+    target_link_libraries(argus_c INTERFACE "$<LINK_ONLY:${_cpp}>")
+  endforeach()
+endif()
 
 target_link_libraries(argus_c INTERFACE argus::c::argus)
 argus_glue_copy_usage(argus_c INTERFACE "" argus_c_argus)

@@ -93,9 +93,9 @@ function(argus_target_set_optimization TARGET)
           /MP
       >
       $<$<OR:$<CXX_COMPILER_ID:MSVC>,$<AND:$<CXX_COMPILER_ID:Clang>,$<PLATFORM_ID:Windows>>>:
-          $<$<CONFIG:Debug>:/Od /Zi /MDd>
+          $<$<CONFIG:Debug>:/Od /MDd>
           ${_argus_msvc_debug_rtc}
-          $<$<CONFIG:RelWithDebInfo>:/O2 /Ob2 /Zi /Zo /DNDEBUG>
+          $<$<CONFIG:RelWithDebInfo>:/O2 /Ob2 /Zo /DNDEBUG>
           $<$<CONFIG:Release>:/O2 /Ob2 /DNDEBUG>
       >
       $<$<AND:$<OR:$<CXX_COMPILER_ID:GNU>,$<CXX_COMPILER_ID:Clang,AppleClang>>,$<NOT:$<PLATFORM_ID:Windows>>>:
@@ -265,21 +265,6 @@ function(argus_target_set_folder TARGET FOLDER_NAME)
   set_target_properties(${TARGET} PROPERTIES FOLDER ${FOLDER_NAME})
 endfunction()
 
-function(argus_target_add_pch TARGET PCH_FILE)
-  cmake_parse_arguments(ARG "PUBLIC;INTERFACE" "" "" ${ARGN})
-
-  set(VISIBILITY PRIVATE)
-  if(ARG_PUBLIC)
-    set(VISIBILITY PUBLIC)
-  elseif(ARG_INTERFACE)
-    set(VISIBILITY INTERFACE)
-  endif()
-
-  target_precompile_headers(${TARGET} ${VISIBILITY}
-      $<$<COMPILE_LANGUAGE:CXX>:${PCH_FILE}>
-  )
-endfunction()
-
 # Records enabled feature macros and defines them for targets created in the
 # current directory and below. Umbrella targets still need these on their
 # usage requirements so consumers can `#ifdef` them.
@@ -293,6 +278,9 @@ function(argus_add_enabled_feature_definitions)
   endif()
   if(ARGUS_BUILD_SIM)
     list(APPEND _defs ARGUS_ENABLE_SIM)
+  endif()
+  if(ARGUS_BUILD_ALGO AND ARGUS_BUILD_SIM AND ARGUS_BUILD_COMMON)
+    list(APPEND _defs ARGUS_ENABLE_SCENE_PLACEMENT)
   endif()
 
   if(_defs)
@@ -452,41 +440,12 @@ function(argus_glue_copy_usage_walk DEST USAGE LANG SRC)
   endforeach()
 endfunction()
 
-# PRIVATE-link PUBLIC deps of MODULES that are not themselves modules
-# (e.g. volk / VMA on a shared glue that WHOLEARCHIVE's backends).
-function(argus_glue_link_nonmodule_deps DEST)
-  set(_mods ${ARGN})
-  set(_linked ${_mods})
-  foreach(_mod IN LISTS _mods)
-    if(NOT TARGET ${_mod})
-      continue()
-    endif()
-    get_target_property(_libs ${_mod} INTERFACE_LINK_LIBRARIES)
-    if(NOT _libs)
-      continue()
-    endif()
-    foreach(_lib IN LISTS _libs)
-      if(_lib MATCHES "^\\$<")
-        continue()
-      endif()
-      if(NOT TARGET ${_lib})
-        if(_lib AND NOT _lib IN_LIST _linked)
-          list(APPEND _linked ${_lib})
-          target_link_libraries(${DEST} PRIVATE ${_lib})
-        endif()
-        continue()
-      endif()
-      _argus_glue_real_target(_real ${_lib})
-      if(NOT _real OR _real IN_LIST _linked)
-        continue()
-      endif()
-      get_target_property(_type ${_real} TYPE)
-      if(_type STREQUAL "INTERFACE_LIBRARY")
-        list(APPEND _linked ${_real})
-        continue()
-      endif()
-      list(APPEND _linked ${_real})
-      target_link_libraries(${DEST} PRIVATE ${_real})
-    endforeach()
-  endforeach()
+function(argus_target_copy_windows_runtime target)
+  if(WIN32 AND ARGUS_BUILD_SHARED)
+    add_custom_command(TARGET ${target} POST_BUILD
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:argus>" "$<TARGET_FILE:nostd>" "$<TARGET_FILE_DIR:${target}>"
+        VERBATIM
+    )
+  endif()
 endfunction()

@@ -4,7 +4,6 @@ set(ARGUS_C_SIM_HEADERS
 
 set(ARGUS_C_SIM_SOURCES
     src/sim.cpp
-    src/pch.hpp
 )
 
 argus_add_c_module(

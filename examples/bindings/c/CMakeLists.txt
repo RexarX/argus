@@ -8,3 +8,5 @@ target_link_libraries(basic_c_example PRIVATE argus::c)
 if(ARGUS_ENABLE_EMBREE_BACKEND)
   argus_target_copy_embree_runtime(basic_c_example)
 endif()
+
+argus_target_copy_windows_runtime(basic_c_example)

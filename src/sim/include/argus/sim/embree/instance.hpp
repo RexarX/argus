@@ -1,7 +1,7 @@
 #pragma once
 
+#include <argus/platform.h>
 #include <argus/error.hpp>
-#include <argus/platform.hpp>
 #include <argus/sim/backend.hpp>
 
 struct RTCDeviceTy;
@@ -17,7 +17,7 @@ namespace embree {
 /// reads. Owns the Embree context in `rtc`. Does not store geometry.
 struct Instance {
     const Backend_VTable* table = nullptr;
-    RTCDeviceTy* rtc = nullptr;
+    RTCDeviceTy* rtc            = nullptr;
 };
 
 /// @brief Creates an Embree instance. No scene exists yet.
@@ -31,6 +31,6 @@ struct Instance {
 /// @param instance Instance to destroy
 ARGUS_API void destroy(Instance* instance) noexcept;
 
-}  // namespace embree
+}
 
-}  // namespace argus::sim
+}

@@ -1,15 +1,14 @@
-#include <pch.hpp>
-
 #include <argus/sim/instance.hpp>
 
-#include <argus/assert.hpp>
 #include <argus/error.hpp>
 #include <argus/sim/backend.hpp>
-#include <argus/sim/scene.hpp>
+#include <argus/sim/scene/scene.hpp>
 #include <dispatch.hpp>
+#include <nostd/mem/allocator.hpp>
 
-#include <new>
-#include <span>
+#include <argus/allocator.hpp>
+#include <nostd/assert.hpp>
+#include <nostd/slice.hpp>
 
 namespace argus::sim {
 
@@ -25,10 +24,10 @@ struct Callback_Instance {
     const Backend_VTable* table = nullptr;
 };
 
-struct Scene {
+struct Callback_Scene {
     const Backend_VTable* table = nullptr;
-    User_Trace::Function trace = nullptr;
-    void* user = nullptr;
+    User_Trace::Function trace  = nullptr;
+    void* user                  = nullptr;
 };
 
 auto create_callback_instance() noexcept -> Result<void*>;
@@ -38,65 +37,68 @@ auto create_user_scene(void* instance, const User_Trace& trace) noexcept
     -> Result<void*>;
 
 void destroy_scene(void* scene) noexcept;
-auto trace_callback(void* scene, std::span<const Ray> rays,
-                    std::span<Hit> hits) noexcept -> Result<void>;
+auto trace_callback(void* scene, nostd::Slice<const Ray> rays,
+                    nostd::Slice<Hit> hits) noexcept -> Result<void>;
 
 auto create_callback_instance() noexcept -> Result<void*> {
-    auto* created = new (std::nothrow) Callback_Instance;
+    auto* created =
+        nostd::allocate_array<Callback_Instance>(get_default_allocator(), 1);
     if (created == nullptr) [[unlikely]] {
-        return fail(Error::OUT_OF_MEMORY,
-                    "Callback backend instance allocation failed!");
+        return {.error = fail(Error::OUT_OF_MEMORY,
+                              "Callback backend instance allocation failed!")};
     }
     created->table = &callback::TABLE;
-    return created;
+    return {.value = created};
 }
 
 void destroy_callback_instance(void* instance) noexcept {
-    delete static_cast<Callback_Instance*>(instance);
+    nostd::free(get_default_allocator(),
+                static_cast<Callback_Instance*>(instance));
 }
 
 auto create_user_scene(void* instance, const User_Trace& trace) noexcept
     -> Result<void*> {
-    ARGUS_ASSERT(instance != nullptr);
-    ARGUS_ASSERT(trace.trace != nullptr);
+    NOSTD_ASSERT(instance != nullptr);
+    NOSTD_ASSERT(trace.trace != nullptr);
 
-    auto* scene = new (std::nothrow) Scene;
+    auto* scene =
+        nostd::allocate_array<Callback_Scene>(get_default_allocator(), 1);
     if (scene == nullptr) [[unlikely]] {
-        return fail(Error::OUT_OF_MEMORY,
-                    "Callback backend scene allocation failed!");
+        return {.error = fail(Error::OUT_OF_MEMORY,
+                              "Callback backend scene allocation failed!")};
     }
     scene->table = &callback::TABLE;
     scene->trace = trace.trace;
-    scene->user = trace.user;
-    return scene;
+    scene->user  = trace.user;
+    return {.value = scene};
 }
 
 void destroy_scene(void* scene) noexcept {
-    delete static_cast<Scene*>(scene);
+    nostd::free(get_default_allocator(), static_cast<Callback_Scene*>(scene));
 }
 
-auto trace_callback(void* scene, std::span<const Ray> rays,
-                    std::span<Hit> hits) noexcept -> Result<void> {
-    auto* callback = static_cast<Scene*>(scene);
-    ARGUS_ASSERT(callback != nullptr);
-    ARGUS_ASSERT(callback->trace != nullptr);
+auto trace_callback(void* scene, nostd::Slice<const Ray> rays,
+                    nostd::Slice<Hit> hits) noexcept -> Result<void> {
+    auto* callback = static_cast<Callback_Scene*>(scene);
+    NOSTD_ASSERT(callback != nullptr);
+    NOSTD_ASSERT(callback->trace != nullptr);
     return callback->trace(callback->user, rays, hits);
 }
 
-}  // namespace
+}
 
 namespace callback {
 
 extern const Backend_VTable TABLE{
-    .backend = Backend::CALLBACK,
-    .create_instance = &create_callback_instance,
-    .destroy_instance = &destroy_callback_instance,
-    .create_scene = nullptr,
+    .create_instance   = &create_callback_instance,
+    .destroy_instance  = &destroy_callback_instance,
+    .create_scene      = nullptr,
     .create_user_scene = &create_user_scene,
-    .destroy_scene = &destroy_scene,
-    .trace = &trace_callback,
+    .destroy_scene     = &destroy_scene,
+    .trace             = &trace_callback,
+    .backend           = Backend::USER_CALLBACK,
 };
 
-}  // namespace callback
+}
 
-}  // namespace argus::sim
+}

@@ -26,6 +26,9 @@ if(NOT ARGUS_BUILD_SHARED)
   if(TARGET argus_common)
     list(APPEND _argus_export_targets argus_common)
   endif()
+  if(TARGET argus_fcl)
+    list(APPEND _argus_export_targets argus_fcl argus_ccd)
+  endif()
   get_property(_argus_c_targets GLOBAL PROPERTY ARGUS_C_TARGETS)
   if(_argus_c_targets)
     list(APPEND _argus_export_targets ${_argus_c_targets})
@@ -66,11 +69,22 @@ if(_argus_interface_targets)
   )
 endif()
 
-if(TARGET eigen)
-  install(DIRECTORY "${ARGUS_ROOT_DIR}/third-party/eigen/Eigen"
-      DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
-  )
-  install(TARGETS eigen EXPORT argusTargets)
+install(DIRECTORY "${ARGUS_ROOT_DIR}/third-party/nostd/include/nostd"
+    DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(TARGETS nostd EXPORT argusTargets
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+if(TARGET mimalloc-static AND NOT ARGUS_BUILD_SHARED)
+  install(TARGETS mimalloc-static EXPORT argusTargets
+      ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+endif()
+
+if(TARGET argus_fcl)
+  install(FILES "${ARGUS_ROOT_DIR}/third-party/fcl/LICENSE"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/argus" RENAME FCL-LICENSE)
+  install(FILES "${ARGUS_ROOT_DIR}/third-party/libccd/BSD-LICENSE"
+      DESTINATION "${CMAKE_INSTALL_DATADIR}/licenses/argus" RENAME libccd-LICENSE)
 endif()
 
 if(TARGET argus_common AND TARGET assimp)

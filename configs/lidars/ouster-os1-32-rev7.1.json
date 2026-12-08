@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "config": {
+    "kind": "lidar",
+    "pattern": {
+      "horizontal_fov": 6.277049384028044,
+      "vertical_fov": 0.7400196028455958,
+      "columns": 1024,
+      "rows": 32
+    },
+    "range": 90,
+    "scan_angle_scale": 1,
+    "collider": {
+      "kind": "box",
+      "half_extent": [0.0435, 0.0371, 0.0435],
+      "center": [0, 0.00092, 0]
+    },
+    "display": {
+      "path": "../../assets/models/lidar/ouster-os0-os1.dae",
+      "scale": 1
+    }
+  }
+}

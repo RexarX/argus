@@ -5,8 +5,6 @@
 
 ARGUS_C_BEGIN
 
-// @TODO
-
 ARGUS_C_END
 
 #endif

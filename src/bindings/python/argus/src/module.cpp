@@ -1,19 +1,16 @@
-#include <pch.hpp>
-
-#include <pybind11/pybind11.h>
-
 #include <argus/version.hpp>
 #include <bind.hpp>
+
+#include <pybind11/pybind11.h>
 
 namespace py = pybind11;
 
 PYBIND11_MODULE(argus, module) {
-    module.doc() = "argus";
-    module.attr("__path__") = py::list();
+    module.doc()               = "argus";
+    module.attr("__path__")    = py::list();
     module.attr("__version__") = py::str(argus::version_string());
 
     argus::python::bind_log(&module);
-    argus::python::bind_assert(&module);
 
 #ifdef ARGUS_ENABLE_ALGO
     auto algo = module.def_submodule("algo");

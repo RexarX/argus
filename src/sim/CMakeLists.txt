@@ -2,8 +2,13 @@ set(ARGUS_SIM_HEADERS
     include/argus/sim/backend.hpp
     include/argus/sim/instance.hpp
     include/argus/sim/scan.hpp
-    include/argus/sim/scene.hpp
+    include/argus/sim/scene/manager.hpp
+    include/argus/sim/scene/scene.hpp
     include/argus/sim/sim.hpp
+    include/argus/sim/systems/entities.hpp
+    include/argus/sim/systems/scan.hpp
+    include/argus/sim/systems/trace.hpp
+    include/argus/sim/world.hpp
 )
 
 set(ARGUS_SIM_SOURCES
@@ -11,9 +16,13 @@ set(ARGUS_SIM_SOURCES
     src/callback.cpp
     src/dispatch.hpp
     src/instance.cpp
-    src/pch.hpp
-    src/scene.cpp
+    src/scene/manager.cpp
+    src/scene/scene.cpp
     src/scan.cpp
+    src/systems/entities.cpp
+    src/systems/scan.cpp
+    src/systems/trace.cpp
+    src/world.cpp
 )
 
 if(ARGUS_ENABLE_EMBREE_BACKEND)
@@ -23,6 +32,7 @@ if(ARGUS_ENABLE_EMBREE_BACKEND)
   )
   list(APPEND ARGUS_SIM_SOURCES
       src/embree/instance.cpp
+      src/embree/scene.cpp
   )
 endif()
 
@@ -40,7 +50,6 @@ set_target_properties(argus_sim PROPERTIES
 argus_apply_conventions(argus_sim)
 argus_target_set_output_dirs(argus_sim)
 argus_target_set_folder(argus_sim "sim")
-argus_target_add_pch(argus_sim "${CMAKE_CURRENT_SOURCE_DIR}/src/pch.hpp")
 
 target_include_directories(argus_sim
     PUBLIC
@@ -51,7 +60,7 @@ target_include_directories(argus_sim
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(argus_sim PUBLIC argus::core)
+target_link_libraries(argus_sim PUBLIC argus::core argus::common)
 if(ARGUS_ENABLE_EMBREE_BACKEND)
   argus_target_link_embree(argus_sim)
 endif()

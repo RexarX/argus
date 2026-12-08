@@ -38,6 +38,9 @@
 *.out
 *.app
 
+# Debug information files
+*.dwo
+
 # Build directories
 build/
 bin/
@@ -56,13 +59,13 @@ compile_commands.json
 *.bak
 *.swp
 
-# debug information files
-*.dwo
-
-# test output & cache
+# Test output & cache
 Testing/
 .cache/
 .cpm_cache/
+
+# Python
+__pycache__/
 
 # Clangd
 .clangd

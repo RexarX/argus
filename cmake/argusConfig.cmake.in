@@ -2,6 +2,8 @@
 
 include(CMakeFindDependencyMacro)
 
+set(_argus_package_prefix "${PACKAGE_PREFIX_DIR}")
+
 set(ARGUS_WAS_BUILT_SHARED "@ARGUS_BUILD_SHARED@")
 set(ARGUS_BUILT_ALGO "@ARGUS_BUILD_ALGO@")
 set(ARGUS_ENABLE_EMBREE_BACKEND "@ARGUS_ENABLE_EMBREE_BACKEND@")
@@ -12,8 +14,9 @@ set(ARGUS_EMBREE_RUNTIME_LIBDIR "@ARGUS_EMBREE_RUNTIME_LIBDIR@")
 set(ARGUS_EMBREE_RUNTIME_NAMES "@ARGUS_EMBREE_RUNTIME_NAMES@")
 
 if(ARGUS_ENABLE_EMBREE_BACKEND)
-  set(embree_DIR "${PACKAGE_PREFIX_DIR}/${ARGUS_EMBREE_PACKAGE_DIR}")
+  set(embree_DIR "${_argus_package_prefix}/${ARGUS_EMBREE_PACKAGE_DIR}")
   find_dependency(embree ${ARGUS_EMBREE_VERSION} CONFIG)
+  set(PACKAGE_PREFIX_DIR "${_argus_package_prefix}")
   if(TARGET embree)
     set_target_properties(embree PROPERTIES
         MAP_IMPORTED_CONFIG_DEBUG Release
@@ -53,6 +56,7 @@ function(argus_copy_runtime TARGET)
     add_custom_command(TARGET ${TARGET} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "$<TARGET_FILE:argus::argus>"
+            "$<TARGET_FILE:argus::lib::nostd>"
             "$<TARGET_FILE_DIR:${TARGET}>"
         COMMENT "Copy argus next to ${TARGET}"
     )
@@ -62,10 +66,10 @@ function(argus_copy_runtime TARGET)
     return()
   endif()
   if(WIN32)
-    set(_runtime_dir "${PACKAGE_PREFIX_DIR}/${ARGUS_EMBREE_RUNTIME_ROOT}/bin")
+    set(_runtime_dir "${_argus_package_prefix}/${ARGUS_EMBREE_RUNTIME_ROOT}/bin")
   else()
     set(_runtime_dir
-        "${PACKAGE_PREFIX_DIR}/${ARGUS_EMBREE_RUNTIME_ROOT}/${ARGUS_EMBREE_RUNTIME_LIBDIR}"
+        "${_argus_package_prefix}/${ARGUS_EMBREE_RUNTIME_ROOT}/${ARGUS_EMBREE_RUNTIME_LIBDIR}"
     )
   endif()
   foreach(_name IN LISTS ARGUS_EMBREE_RUNTIME_NAMES)

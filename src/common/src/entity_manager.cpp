@@ -1,254 +1,185 @@
-#include <pch.hpp>
-
-#include <argus/assert.hpp>
-#include <argus/entity.hpp>
 #include <argus/entity_manager.hpp>
 
-#include <atomic>
-#include <cstddef>
-#include <cstdint>
-#include <span>
+#include <argus/detail/nostd_types.hpp>
+#include <argus/utils/array.hpp>
+
+#include <nostd/algorithm.hpp>
+#include <nostd/atomic.hpp>
+#include <nostd/math.hpp>
+#include <nostd/slice.hpp>
 
 namespace argus {
 
 namespace {
 
-/// Grows slot storage so that at least `required` slots exist. New slots hold
-/// `INVALID_ENTITY_GENERATION`.
-void grow_slots(Entity_Manager* entity_manager, size_t required) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    if (required <= entity_manager->generations.size()) {
-        return;
-    }
-    entity_manager->generations.resize(required, INVALID_ENTITY_GENERATION);
+constexpr auto RELAXED = nostd::Memory_Order::RELAXED;
+
+void publish_cursor(Entity_Manager* manager) noexcept {
+    nostd::atomic_store(&manager->free_cursor,
+                        static_cast<s64>(manager->free_indices.size), RELAXED);
 }
 
-/// Publishes `generation` for the existing slot `index` and counts it as
-/// living.
-Entity activate_slot(Entity_Manager* entity_manager, Entity_Index index,
-                     Entity_Generation generation) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    ARGUS_ASSERT(index < entity_manager->generations.size());
-
-    entity_manager->generations[index] = generation;
-    ++entity_manager->count;
-
-    return {.index = index, .generation = generation};
 }
 
-/// Pops the most recently freed index and revives its slot.
-[[nodiscard]] Entity create_from_free_list(
-    Entity_Manager* entity_manager) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    ARGUS_ASSERT(!entity_manager->free_indices.empty());
-
-    const Entity_Index index = entity_manager->free_indices.back();
-    entity_manager->free_indices.pop_back();
-    entity_manager->free_cursor.store(
-        static_cast<int64_t>(entity_manager->free_indices.size()),
-        std::memory_order_relaxed);
-
-    return activate_slot(
-        entity_manager, index,
-        get_revived_generation(entity_manager->generations[index]));
+bool reserve(Entity_Manager* manager, usize count) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+    return count <= INVALID_ENTITY_INDEX &&
+           try_reserve_growing(&manager->free_indices, count) &&
+           try_reserve_growing(&manager->generations, count);
 }
 
-}  // namespace
-
-void clear(Entity_Manager* entity_manager) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-
-    entity_manager->generations.clear();
-    entity_manager->free_indices.clear();
-    entity_manager->count = 0;
-    entity_manager->next_index.store(0, std::memory_order_relaxed);
-    entity_manager->free_cursor.store(0, std::memory_order_relaxed);
-}
-
-void reserve(Entity_Manager* entity_manager, size_t count) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    grow_slots(entity_manager, count);
-    entity_manager->free_indices.reserve(count);
-}
-
-void flush(Entity_Manager* entity_manager) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-
-    const int64_t cursor =
-        entity_manager->free_cursor.load(std::memory_order_relaxed);
-
-    size_t new_cursor = 0;
-    size_t flushed = 0;
-
-    if (cursor >= 0) {
-        new_cursor = static_cast<size_t>(cursor);
-    } else {
-        // Negative cursor: brand-new indices were reserved beyond next_index.
-        const Entity_Index old_next =
-            entity_manager->next_index.load(std::memory_order_relaxed);
-        const auto fresh = static_cast<Entity_Index>(-cursor);
-        const Entity_Index new_next = old_next + fresh;
-
-        grow_slots(entity_manager, new_next);
-        for (Entity_Index index = old_next; index < new_next; ++index) {
-            entity_manager->generations[index] =
-                INITIAL_ALIVE_ENTITY_GENERATION;
-        }
-
-        flushed += fresh;
-        entity_manager->next_index.store(new_next, std::memory_order_relaxed);
-    }
-
-    // Reserved free-list entries live in free_indices[new_cursor .. end).
-    // Their slots still hold the free generation written by destroy_entity;
-    // publish the alive encoding now.
-    ARGUS_ASSERT(new_cursor <= entity_manager->free_indices.size());
-    const auto recycled =
-        std::span<const Entity_Index>{entity_manager->free_indices}.subspan(
-            new_cursor);
-    for (const Entity_Index index : recycled) {
-        entity_manager->generations[index] =
-            get_revived_generation(entity_manager->generations[index]);
-    }
-    flushed += recycled.size();
-
-    entity_manager->free_indices.resize(new_cursor);
-    entity_manager->free_cursor.store(static_cast<int64_t>(new_cursor),
-                                      std::memory_order_relaxed);
-    entity_manager->count += flushed;
-}
-
-Entity create_entity(Entity_Manager* entity_manager) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    ARGUS_ASSERT(!needs_flush(*entity_manager));
-
-    if (!entity_manager->free_indices.empty()) {
-        return create_from_free_list(entity_manager);
-    }
-
-    const Entity_Index index =
-        entity_manager->next_index.fetch_add(1, std::memory_order_relaxed);
-    grow_slots(entity_manager, static_cast<size_t>(index) + 1);
-    return activate_slot(entity_manager, index,
-                         INITIAL_ALIVE_ENTITY_GENERATION);
-}
-
-void reserve_entities(Entity_Manager* entity_manager,
-                      std::span<Entity> out) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-
-    if (out.empty()) {
-        return;
-    }
-
-    const int64_t cursor_before = entity_manager->free_cursor.fetch_sub(
-        static_cast<int64_t>(out.size()), std::memory_order_relaxed);
-    const auto next = static_cast<int64_t>(
-        entity_manager->next_index.load(std::memory_order_relaxed));
-
-    for (size_t i = 0; i < out.size(); ++i) {
-        const int64_t slot = cursor_before - static_cast<int64_t>(i);
-
-        if (slot > 0) {
-            const Entity_Index index =
-                entity_manager->free_indices[static_cast<size_t>(slot - 1)];
-            out[i] = {.index = index,
-                      .generation = get_revived_generation(
-                          entity_manager->generations[index])};
-        } else {
-            out[i] = {.index = static_cast<Entity_Index>(next - slot),
-                      .generation = INITIAL_ALIVE_ENTITY_GENERATION};
-        }
-    }
-}
-
-void create_entities(Entity_Manager* entity_manager,
-                     std::span<Entity> out) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    ARGUS_ASSERT(!needs_flush(*entity_manager));
-
-    size_t written = 0;
-
-    // Satisfy as many as possible from the free list first.
-    while (written < out.size() && !entity_manager->free_indices.empty()) {
-        out[written++] = create_from_free_list(entity_manager);
-    }
-
-    // Allocate brand-new slots for the rest, growing storage only once.
-    const size_t remaining = out.size() - written;
-    if (remaining > 0) {
-        const Entity_Index start = entity_manager->next_index.fetch_add(
-            static_cast<Entity_Index>(remaining), std::memory_order_relaxed);
-        const Entity_Index end = start + static_cast<Entity_Index>(remaining);
-
-        grow_slots(entity_manager, end);
-        for (Entity_Index index = start; index < end; ++index) {
-            out[written++] = activate_slot(entity_manager, index,
-                                           INITIAL_ALIVE_ENTITY_GENERATION);
-        }
-    }
-}
-
-Entity reserve_entity(Entity_Manager* entity_manager) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-
-    // Atomically claim one slot: free list first, then brand-new indices.
-    // Only `free_cursor` is mutated here; slot state is materialized in
-    // `flush`.
-    const int64_t n =
-        entity_manager->free_cursor.fetch_sub(1, std::memory_order_relaxed);
-    if (n > 0) {
-        const Entity_Index index =
-            entity_manager->free_indices[static_cast<size_t>(n - 1)];
-        // The slot still stores the free generation. Hand out the future alive
-        // generation, which deliberately does not match storage until `flush`.
-        return {.index = index,
-                .generation =
-                    get_revived_generation(entity_manager->generations[index])};
-    }
-
-    // Cursor was 0 or negative: the more negative, the farther past
-    // `next_index` the new index lies.
-    const auto index = static_cast<Entity_Index>(
-        static_cast<int64_t>(
-            entity_manager->next_index.load(std::memory_order_relaxed)) -
-        n);
-    return {.index = index, .generation = INITIAL_ALIVE_ENTITY_GENERATION};
-}
-
-bool destroy_entity(Entity_Manager* entity_manager, Entity entity) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    ARGUS_ASSERT(is_valid(entity));
-    ARGUS_ASSERT(!needs_flush(*entity_manager));
-
-    if (!has_entity(*entity_manager, entity)) [[unlikely]] {
+bool create_entities(Entity_Manager* manager,
+                     nostd::Slice<Entity> out) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+    NOSTD_ASSERT(!needs_flush(*manager));
+    const usize recycled = nostd::min(out.size, manager->free_indices.size);
+    const usize fresh    = out.size - recycled;
+    if (fresh > INVALID_ENTITY_INDEX - manager->next_index) return false;
+    const usize required = manager->next_index + fresh;
+    if (!reserve(manager, required) ||
+        !try_resize(&manager->generations, required)) {
         return false;
     }
 
-    entity_manager->generations[entity.index] =
-        get_freed_generation(entity.generation);
-    entity_manager->free_indices.push_back(entity.index);
-    entity_manager->free_cursor.store(
-        static_cast<int64_t>(entity_manager->free_indices.size()),
-        std::memory_order_relaxed);
-    --entity_manager->count;
+    for (usize i = 0; i < recycled; ++i) {
+        const Entity_Index index = nostd::pop(&manager->free_indices);
+        const Entity_Generation generation =
+            get_revived_generation(manager->generations[index]);
+        manager->generations[index] = generation;
+        out[i] = {.index = index, .generation = generation};
+    }
+    for (usize i = recycled; i < out.size; ++i) {
+        const Entity_Index index    = manager->next_index++;
+        manager->generations[index] = INITIAL_ALIVE_ENTITY_GENERATION;
+        out[i] = {.index      = index,
+                  .generation = INITIAL_ALIVE_ENTITY_GENERATION};
+    }
+    manager->count += out.size;
+    publish_cursor(manager);
     return true;
 }
 
-size_t destroy_entities(Entity_Manager* entity_manager,
-                        std::span<const Entity> entities) noexcept {
-    ARGUS_ASSERT(entity_manager != nullptr);
-    ARGUS_ASSERT(!needs_flush(*entity_manager));
-
-    entity_manager->free_indices.reserve(entity_manager->free_indices.size() +
-                                         entities.size());
-
-    size_t destroyed = 0;
-    for (const Entity entity : entities) {
-        destroyed +=
-            static_cast<size_t>(destroy_entity(entity_manager, entity));
-    }
-    return destroyed;
+Entity create_entity(Entity_Manager* manager) noexcept {
+    Entity entity{};
+    return create_entities(manager, {.data = &entity, .size = 1})
+               ? entity
+               : INVALID_ENTITY;
 }
 
-}  // namespace argus
+bool reserve_entities(Entity_Manager* manager,
+                      nostd::Slice<Entity> out) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+    if (out.size > INVALID_ENTITY_INDEX) return false;
+
+    const auto fresh_limit =
+        static_cast<s64>(INVALID_ENTITY_INDEX - manager->next_index);
+    const auto requested = static_cast<s64>(out.size);
+    s64 before           = nostd::atomic_load(&manager->free_cursor, RELAXED);
+    do {
+        if (before - requested < -fresh_limit) return false;
+    } while (!nostd::atomic_compare_exchange_weak(
+        &manager->free_cursor, &before, before - requested, RELAXED, RELAXED));
+
+    for (usize i = 0; i < out.size; ++i) {
+        const s64 cursor = before - static_cast<s64>(i);
+        if (cursor > 0) {
+            const Entity_Index index =
+                manager->free_indices[static_cast<usize>(cursor - 1)];
+            out[i] = {.index = index,
+                      .generation =
+                          get_revived_generation(manager->generations[index])};
+        } else {
+            const auto index = static_cast<Entity_Index>(
+                static_cast<s64>(manager->next_index) - cursor);
+            out[i] = {.index      = index,
+                      .generation = INITIAL_ALIVE_ENTITY_GENERATION};
+        }
+    }
+    return true;
+}
+
+Entity reserve_entity(Entity_Manager* manager) noexcept {
+    Entity entity{};
+    return reserve_entities(manager, {.data = &entity, .size = 1})
+               ? entity
+               : INVALID_ENTITY;
+}
+
+bool flush(Entity_Manager* manager) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+    const s64 cursor      = nostd::atomic_load(&manager->free_cursor, RELAXED);
+    const usize remaining = cursor > 0 ? static_cast<usize>(cursor) : 0;
+    const usize fresh     = cursor < 0 ? static_cast<usize>(-cursor) : 0;
+    const usize required  = manager->next_index + fresh;
+    NOSTD_ASSERT(remaining <= manager->free_indices.size);
+    if (!reserve(manager, required) ||
+        !try_resize(&manager->generations, required)) {
+        return false;
+    }
+
+    for (usize index = manager->next_index; index < required; ++index) {
+        manager->generations[index] = INITIAL_ALIVE_ENTITY_GENERATION;
+    }
+    for (usize i = remaining; i < manager->free_indices.size; ++i) {
+        const Entity_Index index = manager->free_indices[i];
+        manager->generations[index] =
+            get_revived_generation(manager->generations[index]);
+    }
+    manager->count += fresh + manager->free_indices.size - remaining;
+    manager->next_index        = static_cast<Entity_Index>(required);
+    manager->free_indices.size = remaining;
+    publish_cursor(manager);
+    return true;
+}
+
+bool destroy_entity(Entity_Manager* manager, Entity entity) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+    NOSTD_ASSERT(is_valid(entity));
+    NOSTD_ASSERT(!needs_flush(*manager));
+    if (!has_entity(*manager, entity)) return false;
+
+    manager->generations[entity.index] =
+        get_freed_generation(entity.generation);
+    nostd::append(&manager->free_indices, entity.index);
+    --manager->count;
+    publish_cursor(manager);
+    return true;
+}
+
+usize destroy_entities(Entity_Manager* manager,
+                       nostd::Slice<const Entity> entities) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+    NOSTD_ASSERT(!needs_flush(*manager));
+
+    usize removed = 0;
+    for (const Entity entity : entities) {
+        if (destroy_entity(manager, entity)) ++removed;
+    }
+    return removed;
+}
+
+bool clear(Entity_Manager* manager) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+    if (needs_flush(*manager) && !flush(manager)) return false;
+
+    nostd::clear(&manager->free_indices);
+    for (Entity_Index index = 0; index < manager->next_index; ++index) {
+        Entity_Generation& generation = manager->generations[index];
+        if (is_alive_generation(generation))
+            generation = get_freed_generation(generation);
+        nostd::append(&manager->free_indices, manager->next_index - index - 1);
+    }
+    manager->count = 0;
+    publish_cursor(manager);
+    return true;
+}
+
+void destroy(Entity_Manager* manager) noexcept {
+    NOSTD_ASSERT(manager != nullptr);
+
+    nostd::destroy(&manager->generations);
+    nostd::destroy(&manager->free_indices);
+    *manager = {};
+}
+
+}

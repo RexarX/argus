@@ -1,14 +1,15 @@
 #pragma once
 
+#include <argus/detail/nostd_types.hpp>
+
+#include <argus/platform.h>
 #include <argus/bound.hpp>
 #include <argus/error.hpp>
 #include <argus/lidar.hpp>
 #include <argus/mirror.hpp>
-#include <argus/platform.hpp>
 
-#include <cstdint>
-#include <span>
-#include <string_view>
+#include <nostd/slice.hpp>
+#include <nostd/string_view.hpp>
 
 namespace argus {
 
@@ -20,7 +21,7 @@ namespace argus {
 /// Angles are radians. PITCH near +- π/2 is singular; keep pitch bounds inside
 /// that open range. `SCALE` is the lidar pattern scale. `RANGE` is the
 /// maximum path length. `WIDTH` and `HEIGHT` are the mirror extents.
-enum class Variable : uint8_t {
+enum class Variable : u8 {
     X,
     Y,
     Z,
@@ -33,10 +34,8 @@ enum class Variable : uint8_t {
     HEIGHT,
 };
 
-/// @brief Name of a `Variable` enumerator.
-/// @param variable Enumerator to convert
-/// @return Enumerator name, or `"Unknown"`
-[[nodiscard]] constexpr std::string_view to_string(Variable variable) noexcept {
+[[nodiscard]] constexpr nostd::String_View to_string(
+    Variable variable) noexcept {
     switch (variable) {
         using enum Variable;
         case X:
@@ -64,7 +63,7 @@ enum class Variable : uint8_t {
 }
 
 /// @brief Which object span a `Target` indexes.
-enum class Subject : uint8_t { LIDAR, MIRROR };
+enum class Subject : u8 { LIDAR, MIRROR };
 
 /// @brief One dimension of the flat parameter vector.
 /// @details `params[i]` belongs to `targets[i]`. A field with no record stays
@@ -83,32 +82,33 @@ enum class Subject : uint8_t { LIDAR, MIRROR };
 /// };
 /// @endcode
 struct Target {
-    float min = 0.0F;
-    float max = 0.0F;
-    uint32_t index = 0;
-    Subject subject = Subject::LIDAR;
+    f32 min           = 0.0F;
+    f32 max           = 0.0F;
+    u32 index         = 0;
+    Subject subject   = Subject::LIDAR;
     Variable variable = Variable::X;
-    bool bounded = false;
-
-    [[nodiscard]] friend constexpr bool operator==(
-        const Target&, const Target&) noexcept = default;
-    [[nodiscard]] friend constexpr bool operator!=(
-        const Target&, const Target&) noexcept = default;
+    bool bounded      = false;
 };
 
+[[nodiscard]] constexpr bool operator==(const Target& a,
+                                        const Target& b) noexcept {
+    return a.min == b.min && a.max == b.max && a.index == b.index &&
+           a.subject == b.subject && a.variable == b.variable &&
+           a.bounded == b.bounded;
+}
+
 /// @brief Checks that `targets` can drive `lidars` and `mirrors`.
-/// @details Rejects an index past the end of the selected span, a variable
-/// that does not belong to `subject`, a repeated `(subject, index,
-/// variable)`, an unknown variable, and, when `bounded`, `min > max` or a
-/// non-positive minimum on `SCALE`, `RANGE`, `WIDTH`, or `HEIGHT`.
+/// @details Rejects unknown subjects or variables, mismatched variables,
+/// out-of-range indices, and duplicate fields. Bounded targets require finite
+/// ordered endpoints, pitch strictly inside (-pi/2, pi/2), and positive
+/// minima for scale, range, width, and height.
 /// @param targets Parameterization, one record per dimension
 /// @param lidars Lidars the records may index
 /// @param mirrors Mirrors the records may index
 /// @return Nothing, or `Error::INVALID` when a record is unusable
-[[nodiscard]] ARGUS_API auto validate(std::span<const Target> targets,
-                                      std::span<const Lidar> lidars,
-                                      std::span<const Mirror> mirrors) noexcept
-    -> Result<void>;
+[[nodiscard]] ARGUS_API auto validate(
+    nostd::Slice<const Target> targets, nostd::Slice<const Lidar> lidars,
+    nostd::Slice<const Mirror> mirrors) noexcept -> Result<void>;
 
 /// @brief Copies each bounded target range into `bounds`.
 /// @param targets Parameterization, one record per dimension
@@ -117,8 +117,8 @@ struct Target {
 /// - If the spans differ in size.
 /// - If a target is not bounded.
 /// - If a bounded target has `min > max`.
-ARGUS_API void copy_bounds(std::span<const Target> targets,
-                           std::span<Bound> bounds) noexcept;
+ARGUS_API void copy_bounds(nostd::Slice<const Target> targets,
+                           nostd::Slice<Bound> bounds) noexcept;
 
 /// @brief Reads the current lidar and mirror values selected by `targets`.
 /// @param targets Parameterization, one record per dimension
@@ -129,10 +129,10 @@ ARGUS_API void copy_bounds(std::span<const Target> targets,
 /// - If `params` and `targets` differ in size.
 /// - If a record indexes outside its span.
 /// - If `variable` does not belong to `subject`.
-ARGUS_API void read(std::span<const Target> targets,
-                    std::span<const Lidar> lidars,
-                    std::span<const Mirror> mirrors,
-                    std::span<float> params) noexcept;
+ARGUS_API void read(nostd::Slice<const Target> targets,
+                    nostd::Slice<const Lidar> lidars,
+                    nostd::Slice<const Mirror> mirrors,
+                    nostd::Slice<f32> params) noexcept;
 
 /// @brief Writes `params` into the lidars and mirrors selected by `targets`.
 /// @param targets Parameterization. `params[i]` maps to `targets[i]`
@@ -143,8 +143,8 @@ ARGUS_API void read(std::span<const Target> targets,
 /// - If `params` and `targets` differ in size.
 /// - If a record indexes outside its span.
 /// - If `variable` does not belong to `subject`.
-ARGUS_API void apply(std::span<const Target> targets, std::span<Lidar> lidars,
-                     std::span<Mirror> mirrors,
-                     std::span<const float> params) noexcept;
+ARGUS_API void apply(nostd::Slice<const Target> targets,
+                     nostd::Slice<Lidar> lidars, nostd::Slice<Mirror> mirrors,
+                     nostd::Slice<const f32> params) noexcept;
 
-}  // namespace argus
+}
