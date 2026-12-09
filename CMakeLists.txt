@@ -109,6 +109,7 @@ option(ARGUS_BUILD_C_BINDINGS "Build C bindings" OFF)
 option(ARGUS_BUILD_PYTHON_BINDINGS "Build Python bindings" OFF)
 option(ARGUS_BUILD_TESTS "Build Argus tests" OFF)
 option(ARGUS_BUILD_EXAMPLES "Build examples" ${PROJECT_IS_TOP_LEVEL})
+option(ARGUS_BUILD_BENCHMARKS "Build benchmarks" OFF)
 option(ARGUS_BUILD_SHARED "Build argus as a shared library" OFF)
 option(ARGUS_DEVELOPER_MODE "Enable developer-focused build features (sanitizers)" OFF)
 option(ARGUS_ENABLE_RELEASE_LTO "Enable Link Time Optimization for Release builds" ${PROJECT_IS_TOP_LEVEL})
@@ -234,6 +235,10 @@ add_subdirectory(src)
 
 if(ARGUS_BUILD_EXAMPLES)
   add_subdirectory(examples)
+endif()
+
+if(ARGUS_BUILD_BENCHMARKS)
+  add_subdirectory(benchmarks)
 endif()
 
 if(ARGUS_BUILD_TESTS)

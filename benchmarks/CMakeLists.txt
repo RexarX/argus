@@ -1,0 +1,20 @@
+function(argus_add_benchmark)
+  cmake_parse_arguments(ARG "" "NAME" "SOURCES" ${ARGN})
+
+  if(NOT ARG_NAME OR NOT ARG_SOURCES)
+    message(FATAL_ERROR "argus_add_benchmark: NAME and SOURCES are required")
+  endif()
+
+  set(_target "${ARG_NAME}_benchmark")
+  add_executable(${_target} ${ARG_SOURCES})
+  argus_apply_conventions(${_target})
+  argus_target_set_output_dirs(${_target} CUSTOM_FOLDER benchmarks)
+  argus_target_set_folder(${_target} "benchmarks")
+  target_link_libraries(${_target} PRIVATE argus::argus)
+  argus_target_copy_windows_runtime(${_target})
+  if(ARGUS_ENABLE_EMBREE_BACKEND)
+    argus_target_copy_embree_runtime(${_target})
+  endif()
+endfunction()
+
+add_subdirectory(bistro)

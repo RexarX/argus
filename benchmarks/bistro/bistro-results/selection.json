@@ -1,0 +1,61 @@
+{
+  "tuned_populations": {
+    "de": 8,
+    "hybrid": 32,
+    "adaptive": 16,
+    "random": 16
+  },
+  "selected_method": "adaptive",
+  "tuning_macro_median_coverage": [
+    {
+      "method": "de",
+      "population": 8,
+      "score": 0.27952128657499997
+    },
+    {
+      "method": "de",
+      "population": 16,
+      "score": 0.2759258971625
+    },
+    {
+      "method": "de",
+      "population": 32,
+      "score": 0.2773124128875
+    },
+    {
+      "method": "hybrid",
+      "population": 8,
+      "score": 0.284113265475
+    },
+    {
+      "method": "hybrid",
+      "population": 16,
+      "score": 0.2831437810625
+    },
+    {
+      "method": "hybrid",
+      "population": 32,
+      "score": 0.2874435636
+    },
+    {
+      "method": "adaptive",
+      "population": 8,
+      "score": 0.2790892049625
+    },
+    {
+      "method": "adaptive",
+      "population": 16,
+      "score": 0.2917128203625
+    },
+    {
+      "method": "adaptive",
+      "population": 32,
+      "score": 0.27383149405
+    },
+    {
+      "method": "random",
+      "population": 16,
+      "score": 0.2752768174375
+    }
+  ]
+}
