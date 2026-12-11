@@ -2,14 +2,14 @@
 
 #include <argus/detail/nostd_types.hpp>
 
-#include <argus/handle.hpp>
+#include <argus/sim/handle.hpp>
 #include <argus/utils/array.hpp>
 
 #include <nostd/array.hpp>
 #include <nostd/assert.hpp>
 #include <nostd/meta.hpp>
 
-namespace argus {
+namespace argus::sim {
 
 /// @brief Indexed slot with an explicit occupancy flag and generation.
 template <nostd::Is_Trivial_Value T>

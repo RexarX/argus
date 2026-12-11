@@ -4,7 +4,7 @@
 
 #include <argus/platform.h>
 #include <argus/allocator.hpp>
-#include <argus/entity.hpp>
+#include <argus/sim/entity.hpp>
 #include <argus/sim/scene/manager.hpp>
 
 #include <nostd/array.hpp>

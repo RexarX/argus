@@ -1,8 +1,8 @@
 #pragma once
 
-#include <argus/handle.hpp>
+#include <argus/sim/handle.hpp>
 
-namespace argus {
+namespace argus::sim {
 
 using Entity_Index      = Slot_Index;
 using Entity_Generation = Slot_Generation;
@@ -11,8 +11,8 @@ inline constexpr Entity_Index INVALID_ENTITY_INDEX = INVALID_SLOT_INDEX;
 inline constexpr Entity_Generation INVALID_ENTITY_GENERATION =
     INVALID_SLOT_GENERATION;
 
-inline constexpr Entity_Generation ENTITY_GENERATION_ALIVE_BIT    = 0x80000000U;
-inline constexpr Entity_Generation ENTITY_GENERATION_COUNTER_MASK = 0x7FFFFFFFU;
+inline constexpr Entity_Generation ENTITY_GENERATION_ALIVE_BIT    = 0x80000000u;
+inline constexpr Entity_Generation ENTITY_GENERATION_COUNTER_MASK = 0x7fffffffu;
 inline constexpr Entity_Generation INITIAL_ALIVE_ENTITY_GENERATION =
     ENTITY_GENERATION_ALIVE_BIT;
 

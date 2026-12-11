@@ -16,23 +16,16 @@ target_compile_definitions(argus_yyjson_objects PRIVATE
 )
 
 set(ARGUS_COMMON_HEADERS
-    include/argus/camera.hpp
     include/argus/common.hpp
-    include/argus/component_pool.hpp
-    include/argus/entity.hpp
-    include/argus/entity_manager.hpp
-    include/argus/handle.hpp
     include/argus/import.hpp
     include/argus/device_config.hpp
     include/argus/lidar_config.hpp
     include/argus/mirror_config.hpp
     include/argus/scene_config.hpp
     include/argus/scene_formats.hpp
-    include/argus/slot_map.hpp
 )
 
 set(ARGUS_COMMON_SOURCES
-    src/entity_manager.cpp
     src/import.cpp
     src/json_reflect.cpp
     src/lidar_config.cpp

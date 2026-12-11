@@ -76,7 +76,7 @@ LiDAR and mirror parameter optimization
 | ----------------- | ---------------------------------------------------- | ------- |
 | `core`            | Foundation, shared geometry, and the problem context | ON      |
 | `algo`            | Optimization algorithm                               | ON      |
-| `common`          | Common functionality shared between `sim` and `gui`  | ON      |
+| `common`          | Scene and device configs, ray patterns, and import   | ON      |
 | `sim`             | Simulation and the Embree backend                    | ON      |
 | `argus`           | C++ umbrella header `argus.hpp`                      | ON      |
 | `gui`             | GUI application stub                                 | ON      |
@@ -87,7 +87,7 @@ LiDAR and mirror parameter optimization
 cmake --preset linux-gcc-debug -DARGUS_BUILD_SIM=OFF -DARGUS_BUILD_PYTHON_BINDINGS=OFF
 ```
 
-Enabled options are also compiler definitions: `ARGUS_ENABLE_EMBREE_BACKEND`, `ARGUS_ENABLE_ALGO` (`ARGUS_BUILD_ALGO`), and `ARGUS_ENABLE_SIM` (`ARGUS_BUILD_SIM`). The umbrella headers include algo and sim when those macros are set.
+Enabled options are also compiler definitions: `ARGUS_ENABLE_EMBREE_BACKEND`, `ARGUS_ENABLE_ALGO` (`ARGUS_BUILD_ALGO`), and `ARGUS_ENABLE_SIM` (`ARGUS_BUILD_SIM`). `ARGUS_BUILD_COMMON` defines `ARGUS_ENABLE_COMMON`. The umbrella headers include enabled modules.
 
 <a href="#readme-top">↑ Back to Top</a>
 
@@ -109,7 +109,6 @@ cd argus
 ```
 
 ### Installing Dependencies
-
 
 Argus CMake targets enable `NOSTD_TYPES_NO_NAMESPACE` for C++ consumers.
 Define it before including any `nostd` header when compiling against Argus
@@ -197,14 +196,14 @@ cmake --preset linux-gcc-debug \
 | `ARGUS_BUILD_ALGO`                           | ON (top-level)            | Algorithm module                                                    |
 | `ARGUS_ENABLE_EMBREE_BACKEND`                | ON                        | Fetch and link Embree 4.4.1 CPU binaries                            |
 | `ARGUS_BUILD_SIM`                            | ON (top-level)            | Simulation module                                                   |
-| `ARGUS_BUILD_COMMON`                         | ON                        | Application helpers. Static Assimp mesh loading                     |
+| `ARGUS_BUILD_COMMON`                         | ON                        | Configs and asset import. Defaults to the initial sim setting       |
 | `ARGUS_BUILD_GUI`                            | ON (top-level)            | `argus_gui` application stub                                        |
 | `ARGUS_GUI_NFD_WAYLAND`                      | ON (Linux)                | nfd Wayland file dialogs; needs wayland-protocols at configure time |
 | `ARGUS_GUI_NFD_X11`                          | ON (Linux)                | nfd X11 file dialogs                                                |
 | `ARGUS_GUI_NFD_USE_SYSTEM_WAYLAND_PROTOCOLS` | ON (Linux, if Wayland on) | Use `/usr/share/wayland-protocols` instead of downloading XML       |
 | `ARGUS_WAYLAND_PROTOCOLS_DIR`                | empty (Linux)             | Override search path for system wayland-protocols XML               |
-| `ARGUS_BUILD_C_BINDINGS`                     | ON (top-level)            | C API                                                               |
-| `ARGUS_BUILD_PYTHON_BINDINGS`                | ON (top-level)            | pybind11 modules                                                    |
+| `ARGUS_BUILD_C_BINDINGS`                     | OFF                       | C99 API                                                             |
+| `ARGUS_BUILD_PYTHON_BINDINGS`                | OFF                       | pybind11 modules                                                    |
 | `ARGUS_BUILD_TESTS`                          | OFF                       | Build the doctest executable and register it with CTest             |
 | `ARGUS_USE_MIMALLOC`                         | ON                        | Use mimalloc through Argus’s default `nostd` allocator              |
 | `ARGUS_BUILD_EXAMPLES`                       | ON (top-level)            | `basic_example`, `basic_c_example`, `basic_python_example`          |
@@ -234,16 +233,24 @@ cmake --build --preset linux-gcc-debug --target basic_example config_example sce
 ./bin/examples/debug-linux-x64/config_example configs/lidars/ouster-os0-32-rev7.1.json configs/mirrors/bistro.json
 ```
 
-On Windows the same target is `basic_example` under `bin/examples/debug-windows-x64/`. `basic_c_example` is the C API driver.
+On Windows the same target is `basic_example` under `bin/examples/debug-windows-x64/`.
 
 `basic_example` accepts `mirror` (default), `lidar`, `joint`, or `mount`.
 It prints the search bounds and the change in covered target area. See the [device presets](configs/README.md) for hardware assumptions and the [Bistro guide](examples/BISTRO.md) for the scene and optimization commands.
 
+### C and Python bindings
+
 ```bash
-cmake --build --preset linux-gcc-debug --target basic_python_example
+cmake --preset linux-gcc-debug -DARGUS_BUILD_GUI=OFF -DARGUS_BUILD_C_BINDINGS=ON -DARGUS_BUILD_PYTHON_BINDINGS=ON
+cmake --build --preset linux-gcc-debug --target basic_c_example basic_python_example
+./bin/examples/debug-linux-x64/basic_c_example
 ```
 
-That runs `examples/python/basic.py` with `PYTHONPATH` set to the built extension directory (`bin/python/debug-linux-x64/` on Linux, `bin/python/debug-windows-x64/` on Windows). You can also run the script manually with that directory on `PYTHONPATH`.
+The examples scan a triangle with Embree, compute voxel coverage, and maximize a bounded objective. The C API uses `<argus/argus.h>` and the CMake target `argus::c`. With `ARGUS_ENABLE_INSTALL=ON`, installed consumers can use `find_package(argus CONFIG REQUIRED)`. C99 clients of the static library also need the C++ runtime at link time.
+
+The Python example target imports the extension with `PYTHONPATH` set to `bin/python/debug-linux-x64/` or `bin/python/debug-windows-x64/`. Algorithm functions and types are available directly from `argus`; simulation APIs are in `argus.sim`. API availability follows the corresponding CMake options. The callback backend is available without Embree.
+
+Python bindings require NumPy at runtime.
 
 <a href="#readme-top">↑ Back to Top</a>
 
@@ -371,7 +378,12 @@ A version 1 scene can look like this:
         "kind": "lidar",
         "range": 25,
         "scan_angle_scale": 1,
-        "pattern": { "horizontal_fov": 2, "vertical_fov": 0.8, "columns": 64, "rows": 16 },
+        "pattern": {
+          "horizontal_fov": 2,
+          "vertical_fov": 0.8,
+          "columns": 64,
+          "rows": 16
+        },
         "display": { "path": "meshes/lidar.obj", "scale": 1 }
       },
       "position": [1, 0.8, 2],

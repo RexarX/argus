@@ -1,5 +1,5 @@
 #include <argus/detail/nostd_types.hpp>
-#include <argus/entity.hpp>
+#include <argus/sim/entity.hpp>
 #include <argus/error.hpp>
 #include <argus/import.hpp>
 #include <argus/lidar.hpp>
@@ -23,8 +23,8 @@ using namespace argus;
 namespace sim = argus::sim;
 
 auto add_devices(sim::World* world, const Scene_Config& config) noexcept
-    -> Result<Entity> {
-    Entity first_lidar = INVALID_ENTITY;
+    -> Result<sim::Entity> {
+    sim::Entity first_lidar = sim::INVALID_ENTITY;
     for (const auto& device : config.devices) {
         if (device.mount.triangles.size != 0) {
             return {.error = fail(Error::UNSUPPORTED,

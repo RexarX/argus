@@ -7,6 +7,7 @@
 
 #include <nostd/array.hpp>
 #include <nostd/assert.hpp>
+#include <nostd/mem/allocator.hpp>
 #include <nostd/slice.hpp>
 
 namespace argus {
@@ -55,6 +56,35 @@ inline void destroy(Mesh* value) noexcept {
     nostd::destroy(&value->triangles);
 }
 
+/// @brief Owned collection of triangle meshes.
+/// @details Stores positions and triangles.
+struct Geometry_Scene {
+    nostd::Array<Mesh> meshes;
+};
+
+/// @brief Creates an empty geometry scene whose containers use `allocator`.
+/// @param allocator Allocator for the mesh array and each mesh
+/// @return Empty scene
+/// @warning Asserts if `allocator` is invalid.
+[[nodiscard]] inline Geometry_Scene create_geometry_scene_with(
+    nostd::Allocator allocator = get_default_allocator()) noexcept {
+    NOSTD_ASSERT(nostd::is_valid(allocator));
+    return {
+        .meshes = {.allocator = allocator},
+    };
+}
+
+/// @brief Releases the buffers owned by this record.
+/// @param value Record to destroy
+/// @warning Asserts if `value` is null.
+inline void destroy(Geometry_Scene* value) noexcept {
+    NOSTD_ASSERT(value != nullptr);
+    for (Mesh& mesh : value->meshes) {
+        destroy(&mesh);
+    }
+    nostd::destroy(&value->meshes);
+}
+
 /// @brief Read-only view of `Mesh`
 struct Mesh_View {
     nostd::Slice<const Float3> vertices;
@@ -63,7 +93,7 @@ struct Mesh_View {
 
 /// @brief Creates a read-only view of `Mesh`.
 /// @param mesh Owned mesh to view
-/// @return `Mesh` that provides non-owning access to `mesh`'s vertices and
+/// @return `Mesh_View` that provides non-owning access to `mesh`'s vertices and
 /// triangles
 [[nodiscard]] inline Mesh_View create_view(const Mesh& mesh) noexcept {
     return {.vertices = mesh.vertices, .triangles = mesh.triangles};

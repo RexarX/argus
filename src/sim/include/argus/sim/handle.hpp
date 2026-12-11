@@ -3,7 +3,7 @@
 #include <argus/detail/nostd_types.hpp>
 #include <nostd/types.hpp>
 
-namespace argus {
+namespace argus::sim {
 
 using Slot_Index      = u32;
 using Slot_Generation = u32;

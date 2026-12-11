@@ -4,11 +4,13 @@
 #include <argus/detail/nostd_types.hpp>
 #include <argus/error.hpp>
 #include <argus/math.hpp>
+
 #include <nostd/mem/allocator.hpp>
 #include <nostd/string.hpp>
 #include <nostd/string_view.hpp>
 
 namespace argus {
+
 /// @brief Display asset and positive uniform scale, independent of optics.
 struct Scene_Display {
     nostd::String path;

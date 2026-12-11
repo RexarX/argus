@@ -1,9 +1,9 @@
 #include <argus/sim/world.hpp>
 
-#include <argus/component_pool.hpp>
+#include <argus/sim/component_pool.hpp>
 #include <argus/detail/nostd_types.hpp>
-#include <argus/entity.hpp>
-#include <argus/entity_manager.hpp>
+#include <argus/sim/entity.hpp>
+#include <argus/sim/entity_manager.hpp>
 #include <argus/lidar.hpp>
 #include <argus/math.hpp>
 #include <argus/mirror.hpp>

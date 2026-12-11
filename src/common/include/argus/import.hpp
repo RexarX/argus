@@ -1,46 +1,13 @@
 #pragma once
 
-#include <argus/detail/nostd_types.hpp>
-
 #include <argus/platform.h>
 #include <argus/allocator.hpp>
 #include <argus/error.hpp>
 #include <argus/types.hpp>
 
-#include <nostd/array.hpp>
-#include <nostd/assert.hpp>
 #include <nostd/mem/allocator.hpp>
 
 namespace argus {
-
-/// @brief Triangle meshes imported from one file.
-/// @details Stores positions and triangles.
-struct Geometry_Scene {
-    nostd::Array<Mesh> meshes;
-};
-
-/// @brief Creates an empty geometry scene whose containers use `allocator`.
-/// @param allocator Allocator for the mesh vector and each mesh
-/// @return Empty scene
-/// @warning Asserts if `allocator` is invalid.
-[[nodiscard]] inline Geometry_Scene create_geometry_scene_with(
-    nostd::Allocator allocator = get_default_allocator()) noexcept {
-    NOSTD_ASSERT(nostd::is_valid(allocator));
-    return {
-        .meshes = {.allocator = allocator},
-    };
-}
-
-/// @brief Releases the buffers owned by this record.
-/// @param value Record to destroy
-/// @warning Asserts if `value` is null.
-inline void destroy(Geometry_Scene* value) noexcept {
-    NOSTD_ASSERT(value != nullptr);
-    for (Mesh& mesh : value->meshes) {
-        destroy(&mesh);
-    }
-    nostd::destroy(&value->meshes);
-}
 
 /// @brief Imports each triangle mesh in `path` as its own `Mesh`.
 /// @details Triangulates faces, joins identical vertices, and bakes node

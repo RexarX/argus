@@ -3,12 +3,16 @@
 #include <argus/detail/nostd_types.hpp>
 
 #include <argus/allocator.hpp>
-#include <argus/entity.hpp>
+#include <argus/sim/entity.hpp>
 #include <argus/utils/array.hpp>
 
+#include <nostd/algorithm.hpp>
 #include <nostd/array.hpp>
+#include <nostd/assert.hpp>
+#include <nostd/mem/allocator.hpp>
+#include <nostd/meta.hpp>
 
-namespace argus {
+namespace argus::sim {
 
 template <nostd::Is_Trivial_Value T>
 struct Component_Pool {

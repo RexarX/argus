@@ -1,10 +1,15 @@
 #include <argus/log.h>
 
 #include <argus/allocator.hpp>
+#include <argus/detail/nostd_types.hpp>
 #include <argus/log.hpp>
+
 #include <nostd/assert.hpp>
+#include <nostd/mem/allocator.hpp>
 #include <nostd/mem/common.hpp>
 #include <nostd/spin_lock.hpp>
+#include <nostd/string_view.hpp>
+#include <nostd/types.hpp>
 
 #include <cstdarg>
 #include <cstdio>
@@ -16,8 +21,8 @@ struct C_Logger {
     void* user                = nullptr;
 };
 
-nostd::Spin_Lock g_lock{};
-C_Logger g_logger{};
+nostd::Spin_Lock g_lock;
+C_Logger g_logger = {};
 
 void c_thunk(argus::log::Level level, nostd::String_View message) noexcept {
     nostd::lock(&g_lock);
@@ -30,9 +35,10 @@ void c_thunk(argus::log::Level level, nostd::String_View message) noexcept {
     char* text                                 = stack;
     const auto allocator                       = argus::get_default_allocator();
     if (size >= sizeof(stack)) {
-        text = size != SIZE_MAX ? nostd::allocate_array_uninitialized<char>(
-                                      allocator, size + 1)
-                                : nullptr;
+        text =
+            size != nostd::USIZE_MAX
+                ? nostd::allocate_array_uninitialized<char>(allocator, size + 1)
+                : nullptr;
         if (text == nullptr) {
             text = stack;
             size = sizeof(stack) - 1;

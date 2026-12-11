@@ -3,15 +3,16 @@
 #include <argus/detail/nostd_types.hpp>
 
 #include <argus/platform.h>
-#include <argus/component_pool.hpp>
-#include <argus/entity.hpp>
-#include <argus/entity_manager.hpp>
+#include <argus/sim/component_pool.hpp>
+#include <argus/sim/entity.hpp>
+#include <argus/sim/entity_manager.hpp>
 #include <argus/lidar.hpp>
 #include <argus/math.hpp>
 #include <argus/mirror.hpp>
 #include <argus/sim/scene/manager.hpp>
 
 #include <nostd/assert.hpp>
+#include <nostd/mem/allocator.hpp>
 #include <nostd/slice.hpp>
 
 namespace argus::sim {

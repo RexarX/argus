@@ -4,14 +4,15 @@
 
 #include <argus/platform.h>
 #include <argus/allocator.hpp>
-#include <argus/entity.hpp>
+#include <argus/sim/entity.hpp>
 
 #include <nostd/array.hpp>
 #include <nostd/assert.hpp>
 #include <nostd/atomic.hpp>
+#include <nostd/mem/allocator.hpp>
 #include <nostd/slice.hpp>
 
-namespace argus {
+namespace argus::sim {
 
 struct Entity_Manager {
     /// Encoded generation per slot (alive bit + reuse counter).

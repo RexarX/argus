@@ -1,17 +1,39 @@
 set(_argus_python_sources
     argus/src/module.cpp
+    core/src/data.cpp
     core/src/log.cpp
 )
 
 set(_argus_python_libs argus::core)
 
+if(ARGUS_BUILD_COMMON)
+  list(APPEND _argus_python_sources common/src/module.cpp)
+  list(APPEND _argus_python_libs argus::common)
+endif()
+
 if(ARGUS_BUILD_ALGO)
-  list(APPEND _argus_python_sources algo/src/module.cpp)
+  list(APPEND _argus_python_sources
+    algo/src/module.cpp
+    algo/src/coverage.cpp
+    algo/src/optimize.cpp
+    algo/src/placement.cpp
+    algo/src/scene_placement.cpp
+    algo/src/target.cpp)
   list(APPEND _argus_python_libs argus::algo)
 endif()
 
 if(ARGUS_BUILD_SIM)
-  list(APPEND _argus_python_sources sim/src/module.cpp)
+  list(APPEND _argus_python_sources
+    sim/src/module.cpp
+    sim/src/backend.cpp
+    sim/src/instance.cpp
+    sim/src/scene/scene.cpp
+    sim/src/scan.cpp
+    sim/src/world.cpp
+    sim/src/scene/manager.cpp
+    sim/src/systems/entities.cpp
+    sim/src/systems/trace.cpp
+    sim/src/systems/scan.cpp)
   list(APPEND _argus_python_libs argus::sim)
 endif()
 
@@ -23,8 +45,8 @@ else()
 endif()
 
 # `argus.<abi>.pyd`. The ABI suffix is the CPython tag (for example
-# `.cp314-win_amd64`), not the argus version. Submodules are registered on
-# this module, so `import argus.algo` does not need a package directory.
+# `.cp314-win_amd64`), not the argus version. Enabled APIs are registered on
+# this module.
 # Embree's shared libraries are copied beside this file.
 set_target_properties(argus_python PROPERTIES OUTPUT_NAME "argus")
 
@@ -41,7 +63,9 @@ else()
 endif()
 
 target_include_directories(argus_python PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/..
     ${CMAKE_CURRENT_SOURCE_DIR}/argus/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/common/src
 )
 
 if(ARGUS_ENABLE_EMBREE_BACKEND AND TARGET argus_sim)

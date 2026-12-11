@@ -17,7 +17,7 @@ function(argus_add_c_module)
   set_target_properties(${_target} PROPERTIES
       OUTPUT_NAME ${_target}
       EXPORT_NAME c::${ARG_NAME}
-      C_STANDARD 11
+      C_STANDARD 99
       C_STANDARD_REQUIRED ON
       C_EXTENSIONS OFF
       CXX_VISIBILITY_PRESET hidden
@@ -36,11 +36,26 @@ function(argus_add_c_module)
           $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
           $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
       PRIVATE
+          ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/..
           ${CMAKE_CURRENT_SOURCE_DIR}/src
+          ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/core/src
+          ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/sim/src
+          ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/common/src
   )
 
   if(NOT ARG_NAME STREQUAL "core")
     target_link_libraries(${_target} PUBLIC argus::c::core)
+  endif()
+
+  if(ARG_NAME STREQUAL "algo" AND TARGET argus_c_sim AND TARGET argus_c_common)
+    target_link_libraries(${_target} PUBLIC argus::c::common)
+  endif()
+
+  if(ARG_NAME STREQUAL "algo" AND TARGET argus_c_sim)
+    target_link_libraries(${_target} PUBLIC argus::c::sim)
+  endif()
+  if(ARGUS_ENABLED_FEATURE_DEFINITIONS)
+    target_compile_definitions(${_target} PUBLIC ${ARGUS_ENABLED_FEATURE_DEFINITIONS})
   endif()
 
   if(ARG_CPP_TARGET)
@@ -60,12 +75,16 @@ endfunction()
 
 add_subdirectory(core)
 
-if(ARGUS_BUILD_ALGO)
-  add_subdirectory(algo)
+if(ARGUS_BUILD_COMMON)
+  add_subdirectory(common)
 endif()
 
 if(ARGUS_BUILD_SIM)
   add_subdirectory(sim)
+endif()
+
+if(ARGUS_BUILD_ALGO)
+  add_subdirectory(algo)
 endif()
 
 add_subdirectory(argus)

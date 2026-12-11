@@ -53,7 +53,7 @@ set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
@@ -80,8 +80,7 @@ endif()
 
 option(ARGUS_BUILD_ALGO "Build the algorithm module" ON)
 option(ARGUS_BUILD_SIM "Build the simulation module" ON)
-cmake_dependent_option(ARGUS_BUILD_COMMON "Build the common module" ON
-                       "ARGUS_BUILD_SIM" OFF)
+option(ARGUS_BUILD_COMMON "Build the common module" ${ARGUS_BUILD_SIM})
 cmake_dependent_option(ARGUS_BUILD_GUI "Build the GUI application"
                        ${PROJECT_IS_TOP_LEVEL}
                        "ARGUS_BUILD_ALGO;ARGUS_BUILD_SIM;ARGUS_BUILD_COMMON" OFF)
@@ -115,7 +114,9 @@ option(ARGUS_DEVELOPER_MODE "Enable developer-focused build features (sanitizers
 option(ARGUS_ENABLE_RELEASE_LTO "Enable Link Time Optimization for Release builds" ${PROJECT_IS_TOP_LEVEL})
 option(ARGUS_ENABLE_WARNINGS_AS_ERRORS "Treat warnings as errors" OFF)
 option(ARGUS_ENABLE_INSTALL "Enable installation rules" OFF)
-option(ARGUS_ENABLE_EMBREE_BACKEND "Fetch and link the Embree CPU backend" ON)
+cmake_dependent_option(ARGUS_ENABLE_EMBREE_BACKEND
+                       "Fetch and link the Embree CPU backend" ON
+                       "ARGUS_BUILD_SIM" OFF)
 option(ARGUS_USE_MIMALLOC "Allocate through mimalloc" ON)
 
 cmake_dependent_option(

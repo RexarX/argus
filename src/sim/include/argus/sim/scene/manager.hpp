@@ -3,12 +3,12 @@
 #include <argus/detail/nostd_types.hpp>
 
 #include <argus/platform.h>
+#include <argus/allocator.hpp>
 #include <argus/error.hpp>
-#include <argus/handle.hpp>
-#include <argus/import.hpp>
+#include <argus/sim/handle.hpp>
 #include <argus/sim/instance.hpp>
 #include <argus/sim/scene/scene.hpp>
-#include <argus/slot_map.hpp>
+#include <argus/sim/slot_map.hpp>
 #include <argus/types.hpp>
 
 #include <nostd/assert.hpp>

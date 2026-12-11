@@ -1,8 +1,11 @@
 #include <argus/import.hpp>
 
+#include <argus/allocator.hpp>
 #include <argus/detail/nostd_types.hpp>
 #include <argus/error.hpp>
+#include <argus/math.hpp>
 #include <argus/scene_formats.hpp>
+#include <argus/types.hpp>
 #include <argus/utils/array.hpp>
 
 #include <nostd/array.hpp>

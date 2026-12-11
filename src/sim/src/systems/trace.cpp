@@ -2,7 +2,7 @@
 
 #include <argus/platform.h>
 #include <argus/error.hpp>
-#include <argus/handle.hpp>
+#include <argus/sim/handle.hpp>
 #include <argus/sim/instance.hpp>
 #include <argus/sim/scene/manager.hpp>
 

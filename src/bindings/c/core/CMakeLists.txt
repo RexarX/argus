@@ -1,10 +1,14 @@
 set(ARGUS_C_CORE_HEADERS
+    include/argus/allocator.h
+    include/argus/types.h
     include/argus/core.h
     include/argus/log.h
     include/argus/version.h
 )
 
 set(ARGUS_C_CORE_SOURCES
+    src/allocator.cpp
+    src/binding.cpp
     src/log.cpp
     src/version.cpp
 )

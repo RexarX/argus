@@ -1,13 +1,38 @@
-#include <argus/detail/nostd_types.hpp>
-
-#include <argus/log.hpp>
 #include <bind.hpp>
 
+#include <argus/log.hpp>
+
 #include <nostd/assert.hpp>
+#include <nostd/string_view.hpp>
+#include <nostd/types.hpp>
 
+#include <pybind11/cast.h>
+#include <pybind11/conduit/wrap_include_python_h.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/pytypes.h>
 
-#include <string_view>
+namespace pybind11::detail {
+
+template <>
+struct type_caster<nostd::String_View> {
+    bool load(handle source, bool) {
+        if (!PyUnicode_Check(source.ptr())) return false;
+        Py_ssize_t size  = 0;
+        const auto* data = PyUnicode_AsUTF8AndSize(source.ptr(), &size);
+        if (data == nullptr) throw error_already_set{};
+        value = nostd::create_string_view(data, static_cast<usize>(size));
+        return true;
+    }
+
+    static handle cast(nostd::String_View source, return_value_policy, handle) {
+        return str(source.data == nullptr ? "" : source.data, source.size)
+            .release();
+    }
+
+    PYBIND11_TYPE_CASTER(nostd::String_View, const_name("str"));
+};
+
+}
 
 namespace py = pybind11;
 
@@ -72,33 +97,21 @@ void argus::python::bind_log(py::module_* module) {
             Py_CLEAR(g_level_type);
         });
 
-    module->def("log", [](argus::log::Level level, std::string_view message) {
-        argus::log::log(
-            level, nostd::create_string_view(message.data(), message.size()));
+    module->def("log", [](argus::log::Level level, nostd::String_View message) {
+        argus::log::log(level, message);
     });
-    module->def("trace", [](std::string_view message) {
-        argus::log::trace(
-            nostd::create_string_view(message.data(), message.size()));
-    });
-    module->def("debug", [](std::string_view message) {
-        argus::log::debug(
-            nostd::create_string_view(message.data(), message.size()));
-    });
-    module->def("info", [](std::string_view message) {
-        argus::log::info(
-            nostd::create_string_view(message.data(), message.size()));
-    });
-    module->def("warn", [](std::string_view message) {
-        argus::log::warn(
-            nostd::create_string_view(message.data(), message.size()));
-    });
-    module->def("error", [](std::string_view message) {
-        argus::log::error(
-            nostd::create_string_view(message.data(), message.size()));
-    });
-    module->def("critical", [](std::string_view message) {
-        argus::log::critical(
-            nostd::create_string_view(message.data(), message.size()));
+    module->def("trace",
+                [](nostd::String_View message) { argus::log::trace(message); });
+    module->def("debug",
+                [](nostd::String_View message) { argus::log::debug(message); });
+    module->def("info",
+                [](nostd::String_View message) { argus::log::info(message); });
+    module->def("warn",
+                [](nostd::String_View message) { argus::log::warn(message); });
+    module->def("error",
+                [](nostd::String_View message) { argus::log::error(message); });
+    module->def("critical", [](nostd::String_View message) {
+        argus::log::critical(message);
     });
 
     module->def("set_logger", [](py::object callback) {

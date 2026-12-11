@@ -1,14 +1,16 @@
-#include <argus/entity_manager.hpp>
+#include <argus/sim/entity_manager.hpp>
 
 #include <argus/detail/nostd_types.hpp>
+#include <argus/sim/entity.hpp>
 #include <argus/utils/array.hpp>
 
-#include <nostd/algorithm.hpp>
+#include <nostd/array.hpp>
+#include <nostd/assert.hpp>
 #include <nostd/atomic.hpp>
 #include <nostd/math.hpp>
 #include <nostd/slice.hpp>
 
-namespace argus {
+namespace argus::sim {
 
 namespace {
 

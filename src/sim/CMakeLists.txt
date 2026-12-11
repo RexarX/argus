@@ -1,5 +1,10 @@
 set(ARGUS_SIM_HEADERS
     include/argus/sim/backend.hpp
+    include/argus/sim/component_pool.hpp
+    include/argus/sim/entity.hpp
+    include/argus/sim/entity_manager.hpp
+    include/argus/sim/handle.hpp
+    include/argus/sim/slot_map.hpp
     include/argus/sim/instance.hpp
     include/argus/sim/scan.hpp
     include/argus/sim/scene/manager.hpp
@@ -15,6 +20,7 @@ set(ARGUS_SIM_SOURCES
     src/backend.cpp
     src/callback.cpp
     src/dispatch.hpp
+    src/entity_manager.cpp
     src/instance.cpp
     src/scene/manager.cpp
     src/scene/scene.cpp
@@ -60,7 +66,7 @@ target_include_directories(argus_sim
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 
-target_link_libraries(argus_sim PUBLIC argus::core argus::common)
+target_link_libraries(argus_sim PUBLIC argus::core)
 if(ARGUS_ENABLE_EMBREE_BACKEND)
   argus_target_link_embree(argus_sim)
 endif()

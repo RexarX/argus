@@ -11,6 +11,9 @@ target_include_directories(argus_c_argus INTERFACE
 
 if(NOT ARGUS_BUILD_SHARED)
   target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::core>)
+  if(TARGET argus_c_common)
+    target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::common>)
+  endif()
   if(TARGET argus_c_algo)
     target_link_libraries(argus_c_argus INTERFACE $<BUILD_INTERFACE:argus::c::algo>)
   endif()

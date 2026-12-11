@@ -36,8 +36,6 @@ ARGUS_API ArgusVersion argus_linked_version(void) ARGUS_C_NOEXCEPT;
 ARGUS_API const char* argus_version_string(void) ARGUS_C_NOEXCEPT;
 
 /// @brief Whether a binary at `linked` can satisfy headers at `header`.
-/// @param header Version of the headers the caller compiled against
-/// @param linked Version of the argus binary being used
 /// @return `true` if majors match and `linked.minor >= header.minor`
 static inline bool argus_versions_compatible(ArgusVersion header,
                                              ArgusVersion linked) {
