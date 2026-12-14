@@ -105,7 +105,7 @@ template <usize Capacity>
 
 template <usize Capacity>
 [[nodiscard]] consteval auto clean_type_name(String_View raw) noexcept -> Name_Scratch<Capacity> {
-    Name_Scratch<Capacity> cleaned{};
+    Name_Scratch<Capacity> cleaned;
     bool quoted = false;
     usize index = 0;
 
@@ -464,7 +464,7 @@ template <Is_Type_Info_Object T>
 
 template <typename T>
 [[nodiscard]] constexpr Type_Index create_type_index() noexcept {
-    Type_Index index{};
+    Type_Index index;
     index.hash = detail::compute_type_hash<T>();
     return index;
 }

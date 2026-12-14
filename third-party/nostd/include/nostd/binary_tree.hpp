@@ -67,7 +67,7 @@ template <Is_Trivial_Value T>
     }
 
     if (tree->nodes.size == 0) {
-        Binary_Tree_Node<T> sentinel{};
+        Binary_Tree_Node<T> sentinel;
         append(&tree->nodes, sentinel);
     }
     if (tree->nodes.size > U32_MAX) [[unlikely]] {
@@ -75,7 +75,7 @@ template <Is_Trivial_Value T>
         NOSTD_PANIC("Binary tree node index exceeds u32!");
     }
 
-    Binary_Tree_Node<T> node{};
+    Binary_Tree_Node<T> node;
     append(&tree->nodes, node);
     return static_cast<u32>(tree->nodes.size - 1);
 }
@@ -476,7 +476,7 @@ template <Is_Trivial_Value T, typename Less>
 
     usize seen = 0;
     bool have_previous = false;
-    T previous{};
+    T previous = {};
     u32 node = tree.root == 0 ? 0 : detail::get_leftmost(tree, tree.root);
     while (node != 0) {
         seen += 1;

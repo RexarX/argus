@@ -23,12 +23,8 @@ void reset_allocator() noexcept {
     g_allocator = HEAP_ALLOCATOR;
 }
 
-namespace detail {
-
-Allocator get_thread_allocator() noexcept {
+Allocator detail::get_thread_allocator() noexcept {
     return g_allocator;
 }
-
-} // namespace detail
 
 } // namespace nostd

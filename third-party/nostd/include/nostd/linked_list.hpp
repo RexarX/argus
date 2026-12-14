@@ -51,7 +51,7 @@ namespace detail {
 template <Is_Trivial_Value T>
 constexpr void ensure_list_sentinel(Linked_List<T> *list) noexcept {
     if (list->nodes.size != 0) return;
-    Linked_List_Node<T> sentinel{};
+    Linked_List_Node<T> sentinel;
     append(&list->nodes, sentinel);
 }
 
@@ -69,7 +69,7 @@ template <Is_Trivial_Value T>
         NOSTD_PANIC("Linked list node index exceeds u32!");
     }
 
-    Linked_List_Node<T> node{};
+    Linked_List_Node<T> node;
     append(&list->nodes, node);
     return static_cast<u32>(list->nodes.size - 1);
 }
@@ -112,7 +112,7 @@ template <Is_Trivial_Value T, typename U>
 
 template <Is_Trivial_Value T>
 [[nodiscard]] constexpr nostd::Array<T> copy_list_values(const Linked_List<T> &list) noexcept {
-    nostd::Array<T> values{};
+    nostd::Array<T> values;
     init(&values, list.size, list.nodes.allocator);
     if (list.size == 0 || list.nodes.size == 0) return values;
 

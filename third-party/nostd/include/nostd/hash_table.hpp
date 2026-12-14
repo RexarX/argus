@@ -94,6 +94,7 @@ template <Is_Trivial_Value K, Is_Trivial_Value V, typename Hash, typename Equal>
     requires Is_Hash_Function<Hash, K> && Is_Equal_Function<Equal, K>
 constexpr void clear(Hash_Table<K, V, Hash, Equal> *table) noexcept {
     NOSTD_ASSERT(table != nullptr);
+
     clear(&table->entries);
     if (table->slots.size > 0) fill(table->slots.data, HASH_SLOT_EMPTY, table->slots.size);
     table->slots_filled = 0;
@@ -126,7 +127,7 @@ constexpr V *add(Hash_Table<K, V, Hash, Equal> *table, const K &key, const V &va
         NOSTD_PANIC("Hash table already contains the key!");
     }
 
-    Hash_Table_Entry<K, V> entry{};
+    Hash_Table_Entry<K, V> entry;
     entry.hash  = spot.hash;
     entry.slot  = spot.slot;
     entry.key   = saved_key;
@@ -150,7 +151,7 @@ constexpr V *set(Hash_Table<K, V, Hash, Equal> *table, const K &key, const V &va
         return &table->entries.data[spot.entry].value;
     }
 
-    Hash_Table_Entry<K, V> entry{};
+    Hash_Table_Entry<K, V> entry;
     entry.hash  = spot.hash;
     entry.slot  = spot.slot;
     entry.key   = saved_key;
@@ -171,7 +172,7 @@ template <Is_Trivial_Value K, Is_Trivial_Value V, typename Hash, typename Equal>
             &table->entries, &table->slots, &table->slots_filled, saved_key, Hash{}, Equal{});
     if (spot.found) return {.value = &table->entries.data[spot.entry].value, .added = false};
 
-    Hash_Table_Entry<K, V> entry{};
+    Hash_Table_Entry<K, V> entry;
     entry.hash = spot.hash;
     entry.slot = spot.slot;
     entry.key  = saved_key;

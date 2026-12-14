@@ -90,6 +90,7 @@ set(NOSTD_HEADERS
     include/nostd/hash_table.hpp
     include/nostd/heap.hpp
     include/nostd/io.hpp
+    include/nostd/thread_pool.hpp
     include/nostd/linked_list.hpp
     include/nostd/linux.hpp
     include/nostd/macos.hpp
@@ -115,6 +116,8 @@ set(NOSTD_HEADERS
     include/nostd/stack.hpp
     include/nostd/string.hpp
     include/nostd/string_view.hpp
+    include/nostd/sync.hpp
+    include/nostd/thread.hpp
     include/nostd/time.hpp
     include/nostd/type_info.hpp
     include/nostd/types.hpp
@@ -134,6 +137,7 @@ set(NOSTD_SOURCES
     src/assert.cpp
     src/filesystem.cpp
     src/format.cpp
+    src/thread_pool.cpp
     src/panic.cpp
     src/print.cpp
     src/random.cpp
@@ -151,6 +155,8 @@ if(WIN32)
       src/windows/sleep.cpp
       src/windows/sleep.hpp
       src/windows/stack_trace.cpp
+      src/windows/sync.cpp
+      src/windows/thread.cpp
       src/windows/time.cpp
       src/windows/virtual_memory.cpp
       src/windows.cpp
@@ -164,6 +170,8 @@ else()
       src/posix/sleep.cpp
       src/posix/sleep.hpp
       src/posix/stack_trace.cpp
+      src/posix/sync.cpp
+      src/posix/thread.cpp
       src/posix/time.cpp
       src/posix/virtual_memory.cpp
       src/posix.cpp
@@ -310,6 +318,9 @@ if(WIN32)
     target_link_libraries(nostd PRIVATE "${clang_builtins}")
   endif()
 else()
+  set(THREADS_PREFER_PTHREAD_FLAG TRUE)
+  find_package(Threads REQUIRED)
+  target_link_libraries(nostd PUBLIC Threads::Threads)
   target_link_libraries(nostd PUBLIC ${CMAKE_DL_LIBS})
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     # Inline math functions can call libm in the consumer.
@@ -394,6 +405,7 @@ if(NOSTD_BUILD_TESTS)
       tests/hash_table.cpp
       tests/heap.cpp
       tests/io.cpp
+      tests/thread_pool.cpp
       tests/linked_list.cpp
       tests/main.cpp
       tests/math.cpp
@@ -424,6 +436,8 @@ if(NOSTD_BUILD_TESTS)
       tests/stack.cpp
       tests/string.cpp
       tests/string_view.cpp
+      tests/sync.cpp
+      tests/thread.cpp
       tests/time.cpp
       tests/type_info.cpp
       tests/types.cpp
@@ -435,6 +449,7 @@ if(NOSTD_BUILD_TESTS)
   target_link_libraries(nostd_tests PRIVATE nostd::nostd)
   nostd_set_private_compile_options(nostd_tests)
   add_test(NAME nostd_tests COMMAND nostd_tests)
+  set_tests_properties(nostd_tests PROPERTIES TIMEOUT 120)
 
   source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${NOSTD_ALL_FILES} ${NOSTD_TESTS})
 endif()

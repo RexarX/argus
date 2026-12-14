@@ -167,7 +167,7 @@ NOSTD_API void close(File *file) noexcept;
 
 // The caller gives away `handle`. close releases it.
 [[nodiscard]] inline File create_file_from_native(native::File_Handle handle) noexcept {
-    File file{};
+    File file;
     file.handle = native::to_stored_handle(handle);
     return file;
 }
@@ -288,7 +288,7 @@ template <typename Format, typename... Args>
     NOSTD_ASSERT(writer->data != nullptr);
     if (writer->error != File_Error::NONE) return writer->error;
 
-    Format_Buffer buffer{};
+    Format_Buffer buffer;
     const usize tail = writer->capacity - writer->size;
     init(&buffer, reinterpret_cast<char *>(writer->data + writer->size), tail);
     buffer.overflow = writer_overflow;

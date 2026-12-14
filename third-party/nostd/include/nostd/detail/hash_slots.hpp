@@ -266,7 +266,7 @@ constexpr void rehash(
     if (is_valid(slots->allocator))        allocator = slots->allocator;
     else if (is_valid(entries->allocator)) allocator = entries->allocator;
 
-    nostd::Array<u32> fresh{};
+    nostd::Array<u32> fresh;
     init(&fresh, new_slot_count, allocator);
     resize(&fresh, new_slot_count);
 

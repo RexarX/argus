@@ -19,7 +19,7 @@ usize g_allocation_granularity = 0;
 void query_system() noexcept {
     if (atomic_load(&g_page_size, Memory_Order::ACQUIRE) != 0) return;
 
-    windows::System_Info info{};
+    windows::System_Info info;
     GetSystemInfo(&info);
     const usize page        = info.page_size == 0 ? 4096 : info.page_size;
     const usize granularity = info.allocation_granularity == 0 ? 65536 : info.allocation_granularity;

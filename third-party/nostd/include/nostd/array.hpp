@@ -166,7 +166,7 @@ constexpr void init_with_allocator(Array<T> *array, Allocator allocator = get_al
 // At compile time `allocator` is ignored and storage comes from new/delete.
 template <Is_Trivial_Value T>
 [[nodiscard]] constexpr auto create_array(Slice<const T> values, Allocator allocator = get_allocator()) noexcept -> Array<T> {
-    Array<T> array{};
+    Array<T> array;
     init(&array, values.size, allocator);
     append(&array, values);
     return array;
@@ -448,7 +448,6 @@ template <Is_Trivial_Value T, usize N, typename U>
     if (values.size > N - array->size) [[unlikely]] {
         return false;
     }
-
     usize bytes = 0;
     if (!try_multiply(&bytes, values.size, sizeof(T))) [[unlikely]] {
         return false;

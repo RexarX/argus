@@ -23,7 +23,7 @@ struct Allocation_Header {
 };
 
 [[nodiscard]] Allocation_Header get_allocation_header(const void *memory) noexcept {
-    Allocation_Header header{};
+    Allocation_Header header;
     copy_memory(&header, static_cast<const u8 *>(memory) - sizeof(header), sizeof(header));
     return header;
 }

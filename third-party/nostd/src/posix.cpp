@@ -19,7 +19,7 @@ Native_Path to_native_path(String_View path) noexcept {
     if (path.size > 0) copy_memory(bytes, path.data, path.size);
     bytes[path.size] = 0;
 
-    Native_Path native{};
+    Native_Path native;
     native.data = bytes;
     native.size = path.size;
     return native;

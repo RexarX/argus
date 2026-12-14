@@ -126,8 +126,8 @@ namespace {
 } // namespace
 
 Monotonic_Time now_monotonic() noexcept {
-    Large_Integer counter{};
-    Large_Integer frequency{};
+    Large_Integer counter;
+    Large_Integer frequency;
     if (QueryPerformanceCounter(&counter) == 0 || QueryPerformanceFrequency(&frequency) == 0) [[unlikely]] {
         NOSTD_PANIC("Monotonic clock failed!");
     }
@@ -142,7 +142,7 @@ Monotonic_Time now_monotonic() noexcept {
 }
 
 System_Time now_system() noexcept {
-    File_Time file_time{};
+    File_Time file_time;
     GetSystemTimePreciseAsFileTime(&file_time);
     return system_time_from_file_time(file_time_ticks(file_time));
 }
@@ -150,13 +150,13 @@ System_Time now_system() noexcept {
 bool try_local_calendar(System_Time time, Calendar_Time *calendar) noexcept {
     NOSTD_ASSERT(calendar != nullptr);
 
-    File_Time file_time{};
+    File_Time file_time;
     if (!write_file_time(time, &file_time)) return false;
 
-    System_Fields utc_fields{};
+    System_Fields utc_fields;
     if (FileTimeToSystemTime(&file_time, &utc_fields) == 0) return false;
 
-    System_Fields local_fields{};
+    System_Fields local_fields;
     if (SystemTimeToTzSpecificLocalTime(nullptr, &utc_fields, &local_fields) == 0) return false;
 
     const Calendar_Time utc = to_utc_calendar(time);
@@ -175,11 +175,11 @@ bool try_local_calendar(System_Time time, Calendar_Time *calendar) noexcept {
 bool try_from_local_calendar(const Calendar_Time &calendar, System_Time *time) noexcept {
     NOSTD_ASSERT(time != nullptr);
 
-    System_Time ignored{};
+    System_Time ignored;
     if (!try_from_utc_calendar(calendar, &ignored)) return false;
     if (calendar.year < 1601 || calendar.year > 30827) return false;
 
-    System_Fields local{};
+    System_Fields local;
     local.year         = static_cast<u16>(calendar.year);
     local.month        = calendar.month;
     local.day          = calendar.day;
@@ -188,10 +188,10 @@ bool try_from_local_calendar(const Calendar_Time &calendar, System_Time *time) n
     local.second       = calendar.second;
     local.milliseconds = static_cast<u16>(calendar.nanosecond / 1000000u);
 
-    System_Fields utc{};
+    System_Fields utc;
     if (TzSpecificLocalTimeToSystemTime(nullptr, &local, &utc) == 0) return false;
 
-    File_Time file_time{};
+    File_Time file_time;
     if (SystemTimeToFileTime(&utc, &file_time) == 0) return false;
 
     s64 nanoseconds = 0;

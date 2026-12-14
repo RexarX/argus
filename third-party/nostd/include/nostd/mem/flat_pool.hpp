@@ -68,7 +68,7 @@ NOSTD_API void rewind(Flat_Pool *pool, Flat_Pool_Mark mark) noexcept;
 }
 
 [[nodiscard]] constexpr Flat_Pool_Mark get_mark(const Flat_Pool &pool) noexcept {
-    Flat_Pool_Mark mark{};
+    Flat_Pool_Mark mark;
     mark.ptr       = pool.ptr;
     mark.last      = pool.last;
     mark.last_size = pool.last_size;

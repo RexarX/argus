@@ -26,7 +26,7 @@ namespace nostd {
 
 namespace {
 
-Spin_Lock g_symbol_lock{};
+Spin_Lock g_symbol_lock;
 // Read and written only while g_symbol_lock is held.
 bool g_symbols_ready = false;
 
@@ -72,7 +72,7 @@ Stack_Trace capture_stack_trace(u32 skip) noexcept {
             frames,
             nullptr);
 
-    Stack_Trace trace{};
+    Stack_Trace trace;
     trace.count = count;
     u64 mixed   = FNV_64_OFFSET_BIAS;
     for (u32 index = 0; index < count; index += 1) {
@@ -84,7 +84,7 @@ Stack_Trace capture_stack_trace(u32 skip) noexcept {
 }
 
 Stack_Frame_Info describe_stack_frame(void *address) noexcept {
-    Stack_Frame_Info info{};
+    Stack_Frame_Info info;
     if (address == nullptr) return info;
 
     lock(&g_symbol_lock);
@@ -101,7 +101,7 @@ Stack_Frame_Info describe_stack_frame(void *address) noexcept {
             info.offset   = static_cast<usize>(displacement);
         }
 
-        IMAGEHLP_LINE64 line{};
+        IMAGEHLP_LINE64 line = {};
         line.SizeOfStruct = sizeof(line);
         DWORD line_offset = 0;
         if (SymGetLineFromAddr64(GetCurrentProcess(), reinterpret_cast<DWORD64>(address), &line_offset, &line) != FALSE) {

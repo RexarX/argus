@@ -76,7 +76,7 @@ void report_error(
         const Allocation_Record *record) noexcept {
     debugger->error_count += 1;
     const bool should_break = debugger->options.break_on_error;
-    Stack_Trace current{};
+    Stack_Trace current;
     if (debugger->options.capture_stack_traces) {
         current = capture_stack_trace(debugger->options.skip_frames + 1u);
     }
@@ -127,7 +127,7 @@ void *track_allocate(Memory_Debugger *debugger, Tracked_Allocator *tracked, usiz
     const uptr address = reinterpret_cast<uptr>(memory);
     forget_freed(debugger, address);
 
-    Allocation_Record record{};
+    Allocation_Record record;
     record.size      = size;
     record.alignment = alignment;
     record.owner     = tracked;
@@ -161,7 +161,7 @@ void track_free(Memory_Debugger *debugger, Tracked_Allocator *tracked, void *mem
     if (record == nullptr) {
         if (find_freed(debugger, address) != nullptr) {
             const Freed_Record *previous = find_freed(debugger, address);
-            Allocation_Record stale{};
+            Allocation_Record stale;
             stale.size       = previous->size;
             stale.sequence   = previous->sequence;
             stale.trace_hash = previous->trace_hash;
@@ -372,9 +372,9 @@ Leak_Report create_leak_report(Memory_Debugger *debugger, Allocator allocator) n
     }
     unlock(&debugger->lock);
 
-    Leak_Report report{};
+    Leak_Report report;
     init(&report.summaries, 0, allocator);
-    Hash_Table<u64, u32> groups{};
+    Hash_Table<u64, u32> groups;
     init_with_allocator(&groups, allocator);
 
     for (usize index = 0; index < filled; index += 1) {
@@ -388,7 +388,7 @@ Leak_Report create_leak_report(Memory_Debugger *debugger, Allocator allocator) n
             continue;
         }
 
-        Leak_Summary summary{};
+        Leak_Summary summary;
         summary.count = 1;
         summary.bytes = snapshots[index].size;
         summary.trace = snapshots[index].trace;
@@ -424,7 +424,7 @@ Memory_Debugger_Stats get_memory_debugger_stats(Memory_Debugger *debugger) noexc
     NOSTD_ASSERT(debugger != nullptr);
 
     lock(&debugger->lock);
-    Memory_Debugger_Stats stats{};
+    Memory_Debugger_Stats stats;
     stats.live_count        = debugger->live.entries.size;
     stats.live_bytes        = debugger->live_bytes;
     stats.peak_bytes        = debugger->peak_bytes;

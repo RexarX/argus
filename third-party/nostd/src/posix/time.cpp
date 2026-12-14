@@ -34,7 +34,7 @@ namespace {
 } // namespace
 
 Monotonic_Time now_monotonic() noexcept {
-    struct timespec spec{};
+    struct timespec spec = {};
     if (clock_gettime(CLOCK_MONOTONIC, &spec) != 0) [[unlikely]] {
         NOSTD_PANIC("Monotonic clock failed!");
     }
@@ -43,7 +43,7 @@ Monotonic_Time now_monotonic() noexcept {
 }
 
 System_Time now_system() noexcept {
-    struct timespec spec{};
+    struct timespec spec = {};
     if (clock_gettime(CLOCK_REALTIME, &spec) != 0) [[unlikely]] {
         NOSTD_PANIC("System clock failed!");
     }
@@ -60,7 +60,7 @@ bool try_local_calendar(System_Time time, Calendar_Time *calendar) noexcept {
     time_t ticks = 0;
     if (!fits_time_t(seconds, &ticks)) return false;
 
-    struct tm fields{};
+    struct tm fields = {};
     if (localtime_r(&ticks, &fields) == nullptr) return false;
 
     calendar->year       = fields.tm_year + 1900;
@@ -78,13 +78,13 @@ bool try_local_calendar(System_Time time, Calendar_Time *calendar) noexcept {
 bool try_from_local_calendar(const Calendar_Time &calendar, System_Time *time) noexcept {
     NOSTD_ASSERT(time != nullptr);
 
-    System_Time ignored{};
+    System_Time ignored;
     if (!try_from_utc_calendar(calendar, &ignored)) return false;
 
     const s64 year_offset = static_cast<s64>(calendar.year) - 1900;
     if (year_offset < S32_MIN || year_offset > S32_MAX) return false;
 
-    struct tm fields{};
+    struct tm fields = {};
     fields.tm_year  = static_cast<int>(year_offset);
     fields.tm_mon   = static_cast<int>(calendar.month) - 1;
     fields.tm_mday  = static_cast<int>(calendar.day);

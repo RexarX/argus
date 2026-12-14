@@ -47,7 +47,7 @@ Stack_Trace capture_stack_trace(u32 skip) noexcept {
     void *frames[CAPTURE_LIMIT] = {};
     const int count = backtrace(frames, CAPTURE_LIMIT);
 
-    Stack_Trace trace{};
+    Stack_Trace trace;
     u64 mixed = FNV_64_OFFSET_BIAS;
     const u32 drop = skip + 1u;
     for (int index = 0; index < count; index += 1) {
@@ -63,10 +63,10 @@ Stack_Trace capture_stack_trace(u32 skip) noexcept {
 }
 
 Stack_Frame_Info describe_stack_frame(void *address) noexcept {
-    Stack_Frame_Info info{};
+    Stack_Frame_Info info;
     if (address == nullptr) return info;
 
-    Dl_info resolved{};
+    Dl_info resolved = {};
     if (dladdr(address, &resolved) == 0) return info;
 
     info.function = copy_temporary(resolved.dli_sname);

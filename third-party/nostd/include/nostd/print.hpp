@@ -78,8 +78,8 @@ inline Format_Error print_formatted_storage(
         usize stack_capacity,
         const Format &fmt,
         const Args &...args) noexcept {
-    Print_Memory memory{};
-    Format_Buffer buffer{};
+    Print_Memory memory;
+    Format_Buffer buffer;
     if (stack == nullptr) {
         init(&buffer, static_cast<char *>(nullptr), 0);
         memory.allocator = allocator;

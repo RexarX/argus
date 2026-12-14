@@ -85,12 +85,12 @@ void integer_store(T *value, T desired, Memory_Order order) noexcept {
 }
 
 template <typename T>
-[[nodiscard]] T integer_exchange(T *value, T desired, Memory_Order order) noexcept {
+T integer_exchange(T *value, T desired, Memory_Order order) noexcept {
     return __atomic_exchange_n(value, desired, gcc_order(order));
 }
 
 template <typename T>
-[[nodiscard]] bool integer_compare_exchange(
+bool integer_compare_exchange(
         T *value,
         T *expected,
         T desired,
@@ -107,27 +107,27 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_add(T *value, T addend, Memory_Order order) noexcept {
+T integer_fetch_add(T *value, T addend, Memory_Order order) noexcept {
     return __atomic_fetch_add(value, addend, gcc_order(order));
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_sub(T *value, T subtrahend, Memory_Order order) noexcept {
+T integer_fetch_sub(T *value, T subtrahend, Memory_Order order) noexcept {
     return __atomic_fetch_sub(value, subtrahend, gcc_order(order));
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_and(T *value, T mask, Memory_Order order) noexcept {
+T integer_fetch_and(T *value, T mask, Memory_Order order) noexcept {
     return __atomic_fetch_and(value, mask, gcc_order(order));
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_or(T *value, T mask, Memory_Order order) noexcept {
+T integer_fetch_or(T *value, T mask, Memory_Order order) noexcept {
     return __atomic_fetch_or(value, mask, gcc_order(order));
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_xor(T *value, T mask, Memory_Order order) noexcept {
+T integer_fetch_xor(T *value, T mask, Memory_Order order) noexcept {
     return __atomic_fetch_xor(value, mask, gcc_order(order));
 }
 
@@ -214,7 +214,12 @@ template <typename T>
 [[nodiscard]] T integer_load(T *value, Memory_Order order) noexcept {
 #if !defined(_M_ARM) && !defined(_M_ARM64) && !defined(_M_ARM64EC)
     if ((order == Memory_Order::RELAXED || order == Memory_Order::ACQUIRE) && sizeof(T) <= sizeof(void *)) {
-        return plain_load(value);
+        const T loaded = plain_load(value);
+        if (order == Memory_Order::ACQUIRE) {
+#pragma warning(suppress : 4996)
+            _ReadWriteBarrier();
+        }
+        return loaded;
     }
 #else
     (void)order;
@@ -226,6 +231,10 @@ template <typename T>
 void integer_store(T *value, T desired, Memory_Order order) noexcept {
 #if !defined(_M_ARM) && !defined(_M_ARM64) && !defined(_M_ARM64EC)
     if ((order == Memory_Order::RELAXED || order == Memory_Order::RELEASE) && sizeof(T) <= sizeof(void *)) {
+        if (order == Memory_Order::RELEASE) {
+#pragma warning(suppress : 4996)
+            _ReadWriteBarrier();
+        }
         plain_store(value, desired);
         return;
     }
@@ -250,7 +259,7 @@ void integer_store(T *value, T desired, Memory_Order order) noexcept {
 }
 
 template <typename T>
-[[nodiscard]] T integer_exchange(T *value, T desired, Memory_Order order) noexcept {
+T integer_exchange(T *value, T desired, Memory_Order order) noexcept {
     if constexpr (sizeof(T) == 1) {
         auto *pointer = reinterpret_cast<volatile char *>(value);
         return static_cast<T>(NOSTD_MSVC_ORDERED(order, _InterlockedExchange8, pointer, static_cast<char>(desired)));
@@ -272,7 +281,7 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] bool integer_compare_exchange(
+bool integer_compare_exchange(
         T *value,
         T *expected,
         T desired,
@@ -280,7 +289,7 @@ template <typename T>
         Memory_Order failure,
         [[maybe_unused]] bool weak) noexcept {
     const Memory_Order order = combine_orders(success, failure);
-    T observed{};
+    T observed;
     if constexpr (sizeof(T) == 1) {
         auto *pointer = reinterpret_cast<volatile char *>(value);
         observed      = static_cast<T>(NOSTD_MSVC_ORDERED(
@@ -324,7 +333,7 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_add(T *value, T addend, Memory_Order order) noexcept {
+T integer_fetch_add(T *value, T addend, Memory_Order order) noexcept {
     if constexpr (sizeof(T) == 1) {
         auto *pointer = reinterpret_cast<volatile char *>(value);
         return static_cast<T>(NOSTD_MSVC_ORDERED(order, _InterlockedExchangeAdd8, pointer, static_cast<char>(addend)));
@@ -346,7 +355,7 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_and(T *value, T mask, Memory_Order order) noexcept {
+T integer_fetch_and(T *value, T mask, Memory_Order order) noexcept {
     if constexpr (sizeof(T) == 1) {
         auto *pointer = reinterpret_cast<volatile char *>(value);
         return static_cast<T>(NOSTD_MSVC_ORDERED(order, _InterlockedAnd8, pointer, static_cast<char>(mask)));
@@ -367,7 +376,7 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_or(T *value, T mask, Memory_Order order) noexcept {
+T integer_fetch_or(T *value, T mask, Memory_Order order) noexcept {
     if constexpr (sizeof(T) == 1) {
         auto *pointer = reinterpret_cast<volatile char *>(value);
         return static_cast<T>(NOSTD_MSVC_ORDERED(order, _InterlockedOr8, pointer, static_cast<char>(mask)));
@@ -388,7 +397,7 @@ template <typename T>
 }
 
 template <typename T>
-[[nodiscard]] T integer_fetch_xor(T *value, T mask, Memory_Order order) noexcept {
+T integer_fetch_xor(T *value, T mask, Memory_Order order) noexcept {
     if constexpr (sizeof(T) == 1) {
         auto *pointer = reinterpret_cast<volatile char *>(value);
         return static_cast<T>(NOSTD_MSVC_ORDERED(order, _InterlockedXor8, pointer, static_cast<char>(mask)));
@@ -430,13 +439,13 @@ void atomic_store(T *value, T desired, Memory_Order order = Memory_Order::SEQ_CS
 }
 
 template <Is_Integer T>
-[[nodiscard]] T atomic_exchange(T *value, T desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_exchange(T *value, T desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     detail::assert_atomic_object(value);
     return detail::integer_exchange(value, desired, order);
 }
 
 template <Is_Integer T>
-[[nodiscard]] bool atomic_compare_exchange(
+bool atomic_compare_exchange(
         T *value,
         T *expected,
         T desired,
@@ -449,7 +458,7 @@ template <Is_Integer T>
 }
 
 template <Is_Integer T>
-[[nodiscard]] bool atomic_compare_exchange_weak(
+bool atomic_compare_exchange_weak(
         T *value,
         T *expected,
         T desired,
@@ -462,13 +471,13 @@ template <Is_Integer T>
 }
 
 template <Is_Integer T>
-[[nodiscard]] T atomic_add(T *value, T addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_add(T *value, T addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     detail::assert_atomic_object(value);
     return detail::integer_fetch_add(value, addend, order);
 }
 
 template <Is_Integer T>
-[[nodiscard]] T atomic_sub(T *value, T subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_sub(T *value, T subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     detail::assert_atomic_object(value);
 #if defined(__clang__) || defined(__GNUC__)
     return detail::integer_fetch_sub(value, subtrahend, order);
@@ -478,19 +487,19 @@ template <Is_Integer T>
 }
 
 template <Is_Integer T>
-[[nodiscard]] T atomic_and(T *value, T mask, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_and(T *value, T mask, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     detail::assert_atomic_object(value);
     return detail::integer_fetch_and(value, mask, order);
 }
 
 template <Is_Integer T>
-[[nodiscard]] T atomic_or(T *value, T mask, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_or(T *value, T mask, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     detail::assert_atomic_object(value);
     return detail::integer_fetch_or(value, mask, order);
 }
 
 template <Is_Integer T>
-[[nodiscard]] T atomic_xor(T *value, T mask, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_xor(T *value, T mask, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     detail::assert_atomic_object(value);
     return detail::integer_fetch_xor(value, mask, order);
 }
@@ -508,13 +517,13 @@ void atomic_store(T *value, Identity<T> desired, Memory_Order order = Memory_Ord
 }
 
 template <Is_Pointer T>
-[[nodiscard]] T atomic_exchange(T *value, Identity<T> desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_exchange(T *value, Identity<T> desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     static_assert(sizeof(T) == sizeof(uptr), "Atomic pointers must fit in uptr!");
     return reinterpret_cast<T>(atomic_exchange(reinterpret_cast<uptr *>(value), reinterpret_cast<uptr>(desired), order));
 }
 
 template <Is_Pointer T>
-[[nodiscard]] bool atomic_compare_exchange(
+bool atomic_compare_exchange(
         T *value,
         T *expected,
         Identity<T> desired,
@@ -530,7 +539,7 @@ template <Is_Pointer T>
 }
 
 template <Is_Pointer T>
-[[nodiscard]] bool atomic_compare_exchange_weak(
+bool atomic_compare_exchange_weak(
         T *value,
         T *expected,
         Identity<T> desired,
@@ -547,7 +556,7 @@ template <Is_Pointer T>
 
 template <Is_Pointer T>
     requires requires(T pointer, sptr offset) { pointer[0]; pointer + offset; }
-[[nodiscard]] T atomic_add(T *value, sptr addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_add(T *value, sptr addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     T expected = atomic_load(value, Memory_Order::RELAXED);
     while (true) {
         T current = expected;
@@ -559,7 +568,7 @@ template <Is_Pointer T>
 
 template <Is_Pointer T>
     requires requires(T pointer, sptr offset) { pointer[0]; pointer - offset; }
-[[nodiscard]] T atomic_sub(T *value, sptr subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+T atomic_sub(T *value, sptr subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     T expected = atomic_load(value, Memory_Order::RELAXED);
     while (true) {
         T current = expected;
@@ -577,11 +586,11 @@ inline void atomic_store(bool *value, bool desired, Memory_Order order = Memory_
     atomic_store(reinterpret_cast<u8 *>(value), static_cast<u8>(desired ? 1 : 0), order);
 }
 
-[[nodiscard]] inline bool atomic_exchange(bool *value, bool desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+inline bool atomic_exchange(bool *value, bool desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     return atomic_exchange(reinterpret_cast<u8 *>(value), static_cast<u8>(desired ? 1 : 0), order) != 0;
 }
 
-[[nodiscard]] inline bool atomic_compare_exchange(
+inline bool atomic_compare_exchange(
         bool *value,
         bool *expected,
         bool desired,
@@ -600,7 +609,7 @@ inline void atomic_store(bool *value, bool desired, Memory_Order order = Memory_
     return exchanged;
 }
 
-[[nodiscard]] inline bool atomic_compare_exchange_weak(
+inline bool atomic_compare_exchange_weak(
         bool *value,
         bool *expected,
         bool desired,
@@ -627,11 +636,11 @@ inline void atomic_store(f32 *value, f32 desired, Memory_Order order = Memory_Or
     atomic_store(reinterpret_cast<u32 *>(value), bit_cast<u32>(desired), order);
 }
 
-[[nodiscard]] inline f32 atomic_exchange(f32 *value, f32 desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+inline f32 atomic_exchange(f32 *value, f32 desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     return bit_cast<f32>(atomic_exchange(reinterpret_cast<u32 *>(value), bit_cast<u32>(desired), order));
 }
 
-[[nodiscard]] inline bool atomic_compare_exchange(
+inline bool atomic_compare_exchange(
         f32 *value,
         f32 *expected,
         f32 desired,
@@ -650,7 +659,7 @@ inline void atomic_store(f32 *value, f32 desired, Memory_Order order = Memory_Or
     return exchanged;
 }
 
-[[nodiscard]] inline bool atomic_compare_exchange_weak(
+inline bool atomic_compare_exchange_weak(
         f32 *value,
         f32 *expected,
         f32 desired,
@@ -669,7 +678,7 @@ inline void atomic_store(f32 *value, f32 desired, Memory_Order order = Memory_Or
     return exchanged;
 }
 
-[[nodiscard]] inline f32 atomic_add(f32 *value, f32 addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+inline f32 atomic_add(f32 *value, f32 addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     NOSTD_ASSERT(value != nullptr);
 
     u32 expected = atomic_load(reinterpret_cast<u32 *>(value), Memory_Order::RELAXED);
@@ -682,7 +691,7 @@ inline void atomic_store(f32 *value, f32 desired, Memory_Order order = Memory_Or
     }
 }
 
-[[nodiscard]] inline f32 atomic_sub(f32 *value, f32 subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+inline f32 atomic_sub(f32 *value, f32 subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     return atomic_add(value, -subtrahend, order);
 }
 
@@ -694,11 +703,11 @@ inline void atomic_store(f64 *value, f64 desired, Memory_Order order = Memory_Or
     atomic_store(reinterpret_cast<u64 *>(value), bit_cast<u64>(desired), order);
 }
 
-[[nodiscard]] inline f64 atomic_exchange(f64 *value, f64 desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+inline f64 atomic_exchange(f64 *value, f64 desired, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     return bit_cast<f64>(atomic_exchange(reinterpret_cast<u64 *>(value), bit_cast<u64>(desired), order));
 }
 
-[[nodiscard]] inline bool atomic_compare_exchange(
+inline bool atomic_compare_exchange(
         f64 *value,
         f64 *expected,
         f64 desired,
@@ -717,7 +726,7 @@ inline void atomic_store(f64 *value, f64 desired, Memory_Order order = Memory_Or
     return exchanged;
 }
 
-[[nodiscard]] inline bool atomic_compare_exchange_weak(
+inline bool atomic_compare_exchange_weak(
         f64 *value,
         f64 *expected,
         f64 desired,
@@ -736,7 +745,7 @@ inline void atomic_store(f64 *value, f64 desired, Memory_Order order = Memory_Or
     return exchanged;
 }
 
-[[nodiscard]] inline f64 atomic_add(f64 *value, f64 addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+inline f64 atomic_add(f64 *value, f64 addend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     NOSTD_ASSERT(value != nullptr);
 
     u64 expected = atomic_load(reinterpret_cast<u64 *>(value), Memory_Order::RELAXED);
@@ -749,7 +758,7 @@ inline void atomic_store(f64 *value, f64 desired, Memory_Order order = Memory_Or
     }
 }
 
-[[nodiscard]] inline f64 atomic_sub(f64 *value, f64 subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
+inline f64 atomic_sub(f64 *value, f64 subtrahend, Memory_Order order = Memory_Order::SEQ_CST) noexcept {
     return atomic_add(value, -subtrahend, order);
 }
 

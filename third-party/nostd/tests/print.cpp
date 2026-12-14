@@ -33,7 +33,7 @@ void test_print() {
     println("Hello there!");
 
     print(String_View{"view "});
-    Static_String<8> fixed{};
+    Static_String<8> fixed;
     append(&fixed, "static");
     println(fixed);
 
@@ -41,7 +41,7 @@ void test_print() {
     println(owned);
     destroy(&owned);
 
-    Static_Array<int, 2> numbers{};
+    Static_Array<int, 2> numbers;
     append(&numbers, 1);
     append(&numbers, 2);
     println(numbers);
@@ -65,8 +65,8 @@ void test_print() {
     CHECK(get_used_bytes(*get_temporary_storage()) == 0);
     destroy_temporary_storage();
 
-    Print_Count count{};
-    Allocator allocator{};
+    Print_Count count;
+    Allocator allocator;
     allocator.proc = counting_heap_proc;
     allocator.data = &count;
     print(allocator, "%", 5);

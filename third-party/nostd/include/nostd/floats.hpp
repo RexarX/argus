@@ -50,12 +50,12 @@ struct Wide {
 
 [[nodiscard]] constexpr bool u128_bit(U128 value, s32 index) noexcept {
     if (index < 0 || index >= 128) return false;
-    if (index < 64) return ((value.low >> static_cast<u32>(index)) & 1ull) != 0;
+    if (index < 64)                return ((value.low >> static_cast<u32>(index)) & 1ull) != 0;
     return ((value.high >> static_cast<u32>(index - 64)) & 1ull) != 0;
 }
 
 [[nodiscard]] constexpr bool u128_any_below(U128 value, s32 index) noexcept {
-    if (index <= 0) return false;
+    if (index <= 0)   return false;
     if (index >= 128) return value.low != 0 || value.high != 0;
     if (index < 64) {
         const u64 mask = (u64{1} << static_cast<u32>(index)) - 1;
@@ -68,8 +68,8 @@ struct Wide {
 }
 
 [[nodiscard]] constexpr U128 u128_shift_right(U128 value, s32 shift) noexcept {
-    U128 result{};
-    if (shift <= 0) return value;
+    U128 result;
+    if (shift <= 0)   return value;
     if (shift >= 128) return result;
     if (shift >= 64) {
         result.low = value.high >> static_cast<u32>(shift - 64);
@@ -83,7 +83,7 @@ struct Wide {
 // Ties round to even. shift >= 128 yields 0. The quotient fits in u64 for the
 // fractional scales used by fixed_digits.
 [[nodiscard]] constexpr u64 shift_right_round_even(U128 value, s32 shift) noexcept {
-    if (shift <= 0) return value.low;
+    if (shift <= 0)   return value.low;
     if (shift >= 128) return 0;
     const U128 quotient = u128_shift_right(value, shift);
     const bool half     = u128_bit(value, shift - 1);
@@ -220,6 +220,7 @@ constexpr void wide_add(Wide *left, const Wide &right) noexcept {
 
 constexpr void wide_sub(Wide *left, const Wide &right) noexcept {
     NOSTD_ASSERT(wide_compare(*left, right) >= 0);
+
     u64 borrow = 0;
     for (u32 index = 0; index < left->size; index += 1) {
         const u64 rhs       = index < right.size ? right.limb[index] : 0;
@@ -240,7 +241,7 @@ constexpr void wide_sub(Wide *left, const Wide &right) noexcept {
         return 0;
     }
 
-    Wide prod{};
+    Wide prod;
     wide_set(&prod, 0);
     u32 quotient = 0;
     while (true) {
@@ -265,6 +266,7 @@ constexpr void wide_sub(Wide *left, const Wide &right) noexcept {
 constexpr void wide_set_scaled(Wide *value, u64 coef, s32 five, s32 two) noexcept {
     NOSTD_ASSERT(five >= 0);
     NOSTD_ASSERT(two >= 0);
+
     wide_set(value, coef);
     for (s32 index = 0; index < five; index += 1) {
         wide_mul_u64(value, 5);
@@ -437,7 +439,7 @@ constexpr void consider_text(
         if (length > best->length) return;
         if (length == best->length) {
             if (!allow_equal_length) return;
-            if (!exact && best->exact) return;
+            if (!exact && best->exact)                        return;
             if (exact == best->exact && count <= best->count) return;
         }
     }
@@ -506,6 +508,7 @@ struct U128_Div {
         part[index]   = static_cast<u32>(cur / divisor);
         remainder     = static_cast<u32>(cur % divisor);
     }
+
     return {
         .hi  = static_cast<u64>(part[2]) | shl_u64(part[3], 32),
         .lo  = static_cast<u64>(part[0]) | shl_u64(part[1], 32),
@@ -595,10 +598,10 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
     NOSTD_ASSERT(limit >= 1 && limit <= SIGNIFICANT_DIGIT_LIMIT);
 
     s32 exponent = estimate_log10(significand, power);
-    Wide numer{};
-    Wide denom{};
-    Wide low{};
-    Wide high{};
+    Wide numer;
+    Wide denom;
+    Wide low;
+    Wide high;
     scale_decimal(significand, power, lower_closer, shortest, exponent, &numer, &denom, &low, &high);
     normalize_decimal(&numer, &denom, &low, &high, shortest, &exponent);
 
@@ -606,7 +609,7 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
         u8 text[SIGNIFICANT_DIGIT_LIMIT] = {};
         u32 count                        = 0;
         while (count < limit) {
-            Wide rem{};
+            Wide rem;
             const u32 digit = wide_divmod_small(numer, denom, &rem);
             NOSTD_ASSERT(digit < 10);
             if (count == 0) NOSTD_ASSERT(digit >= 1);
@@ -614,7 +617,7 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
             bool round_up   = false;
             if (last) {
                 const s32 cmp = wide_compare_twice(rem, denom);
-                if (cmp > 0) round_up = true;
+                if (cmp > 0)       round_up = true;
                 else if (cmp == 0) round_up = (digit % 2u) != 0;
             }
             text[count] = static_cast<u8>(digit);
@@ -627,7 +630,7 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
             wide_mul_u64(&numer, 10);
         }
 
-        Float_Decimal result{};
+        Float_Decimal result;
         store_decimal(&result, text, count, exponent, negative);
         return result;
     }
@@ -635,9 +638,9 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
     const bool even = (significand & 1ull) == 0;
     u8 prefix[DECIMAL_DIGIT_CAPACITY] = {};
     u32 count                         = 0;
-    Decimal_Candidate best{};
+    Decimal_Candidate best;
     while (count < limit) {
-        Wide rem{};
+        Wide rem;
         const u32 digit = wide_divmod_small(numer, denom, &rem);
         NOSTD_ASSERT(digit < 10);
         if (count == 0) NOSTD_ASSERT(digit >= 1);
@@ -680,7 +683,7 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
     consider_exact_integer(&best, significand, power);
     NOSTD_ASSERT(best.found);
 
-    Float_Decimal result{};
+    Float_Decimal result;
     store_decimal(&result, best.digit, best.count, best.exponent, negative);
     return result;
 }
@@ -690,7 +693,7 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
     const bool negative = (bits >> 63) != 0;
     const u64 exponent  = (bits >> 52) & 0x7FFull;
     const u64 fraction  = bits & 0x000FFFFFFFFFFFFFull;
-    Float_Decimal result{};
+    Float_Decimal result;
     if (exponent == 0x7FFull) [[unlikely]] {
         if (fraction == 0) {
             result.infinite = true;
@@ -725,7 +728,7 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
     const bool negative = (bits >> 31) != 0;
     const u32 exponent  = (bits >> 23) & 0xFFu;
     const u32 fraction  = bits & 0x007FFFFFu;
-    Float_Decimal result{};
+    Float_Decimal result;
     if (exponent == 0xFFu) [[unlikely]] {
         if (fraction == 0) {
             result.infinite = true;
@@ -780,7 +783,7 @@ constexpr void store_decimal(Float_Decimal *result, const u8 *text, u32 count, s
     NOSTD_ASSERT(value >= 0.0 && value < F64_TWO_POW_64);
     NOSTD_ASSERT(precision <= detail::SIGNIFICANT_DIGIT_LIMIT);
 
-    Fixed_Digits result{};
+    Fixed_Digits result;
     u64 significand = 0;
     s32 power       = 0;
     detail::decompose_finite(value, &significand, &power);

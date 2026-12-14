@@ -145,11 +145,11 @@ constexpr void append_calendar(
         Basic_Format_Buffer<Char> *buffer,
         const Calendar_Time &calendar,
         bool utc_suffix) noexcept {
-    Integer_Spec year_digits{};
+    Integer_Spec year_digits;
     year_digits.min_digits = 4;
-    Integer_Spec two_digits{};
+    Integer_Spec two_digits;
     two_digits.min_digits = 2;
-    Integer_Spec fraction_digits{};
+    Integer_Spec fraction_digits;
     fraction_digits.min_digits = 9;
 
     append_s64(buffer, calendar.year, year_digits);
@@ -243,7 +243,7 @@ constexpr void append_calendar(
     s64 weekday       = (days + 4) % 7;
     if (weekday < 0) weekday += 7;
 
-    Calendar_Time calendar{};
+    Calendar_Time calendar;
     calendar.year       = year;
     calendar.month      = static_cast<u8>(month);
     calendar.day        = static_cast<u8>(day);
@@ -280,7 +280,7 @@ constexpr void append_calendar(
 }
 
 [[nodiscard]] constexpr System_Time from_utc_calendar(const Calendar_Time &calendar) noexcept {
-    System_Time time{};
+    System_Time time;
     if (!try_from_utc_calendar(calendar, &time)) [[unlikely]] {
         NOSTD_ASSERT(
                 false,

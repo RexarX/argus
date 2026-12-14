@@ -65,6 +65,9 @@ void test_time();
 void test_sleep();
 void test_atomic();
 void test_spin_lock();
+void test_sync();
+void test_thread();
+void test_thread_pool();
 
 int main() {
     test_algorithm();
@@ -119,5 +122,8 @@ int main() {
     test_sleep();
     test_atomic();
     test_spin_lock();
+    test_thread();
+    test_sync();
+    test_thread_pool();
     return test::failures == 0 ? 0 : 1;
 }

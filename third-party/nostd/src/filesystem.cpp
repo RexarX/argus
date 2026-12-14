@@ -90,7 +90,7 @@ void destroy_entries(Array<Stored_Entry> *entries) noexcept {
 void store_child(String_View name, File_Type type, void *user) noexcept {
     if (is_dot_name(name)) return;
     auto *entries = static_cast<Array<Stored_Entry> *>(user);
-    Stored_Entry entry{};
+    Stored_Entry entry;
     entry.name = create_string(name);
     entry.type = type;
     append(entries, entry);
@@ -113,7 +113,7 @@ void store_child(String_View name, File_Type type, void *user) noexcept {
         void *user,
         Visit_Options options,
         bool *stopped) noexcept {
-    Array<Stored_Entry> entries{};
+    Array<Stored_Entry> entries;
     init(&entries);
     File_Error error = list_children(*full, &entries);
     if (error != File_Error::NONE) {
@@ -127,7 +127,7 @@ void store_child(String_View name, File_Type type, void *user) noexcept {
         const usize name_at = full->size;
         append(full, entries.data[index].name);
 
-        Directory_Entry entry{};
+        Directory_Entry entry;
         entry.name = create_string_view(full->data + name_at, entries.data[index].name.size);
         entry.path = create_string_view(full->data, full->size);
         entry.type = entries.data[index].type;
@@ -153,12 +153,12 @@ void store_child(String_View name, File_Type type, void *user) noexcept {
 [[nodiscard]] File_Error delete_one(String_View path, File_Type type) noexcept;
 
 [[nodiscard]] File_Error delete_tree(String_View path) noexcept {
-    File_Info info{};
+    File_Info info;
     const File_Error info_error = get_file_info(path, &info);
     if (info_error != File_Error::NONE) return info_error;
     if (info.type != File_Type::DIRECTORY) return delete_one(path, info.type);
 
-    Array<Stored_Entry> entries{};
+    Array<Stored_Entry> entries;
     init(&entries);
     File_Error error = list_children(path, &entries);
     if (error != File_Error::NONE) {
@@ -257,7 +257,7 @@ File_Error read_entire_file(String_View path, String *out, Allocator allocator) 
     NOSTD_ASSERT(out != nullptr);
     NOSTD_ASSERT(out->data == nullptr);
 
-    File file{};
+    File file;
     const File_Error opened = native::open_file(&file, path, File_Mode::READ, true);
     if (opened != File_Error::NONE) return opened;
 
@@ -285,7 +285,7 @@ File_Error read_entire_file(File *file, String *out, Allocator allocator) noexce
 File_Error write_entire_file(String_View path, const void *data, usize bytes) noexcept {
     NOSTD_ASSERT(data != nullptr || bytes == 0);
 
-    File file{};
+    File file;
     const File_Error opened = open(&file, path, File_Mode::WRITE);
     if (opened != File_Error::NONE) return opened;
     const File_Error error = write(&file, data, bytes);
@@ -296,7 +296,7 @@ File_Error write_entire_file(String_View path, const void *data, usize bytes) no
 File_Error append_to_file(String_View path, const void *data, usize bytes) noexcept {
     NOSTD_ASSERT(data != nullptr || bytes == 0);
 
-    File file{};
+    File file;
     const File_Error opened = open(&file, path, File_Mode::APPEND);
     if (opened != File_Error::NONE) return opened;
     const File_Error error = write(&file, data, bytes);
@@ -326,17 +326,17 @@ File_Error copy_file(String_View from, String_View to) noexcept {
 }
 
 bool path_exists(String_View path) noexcept {
-    File_Info info{};
+    File_Info info;
     return get_file_info(path, &info) == File_Error::NONE;
 }
 
 bool is_file(String_View path) noexcept {
-    File_Info info{};
+    File_Info info;
     return get_file_info(path, &info) == File_Error::NONE && info.type == File_Type::FILE;
 }
 
 bool is_directory(String_View path) noexcept {
-    File_Info info{};
+    File_Info info;
     return get_file_info(path, &info) == File_Error::NONE && info.type == File_Type::DIRECTORY;
 }
 
@@ -362,7 +362,7 @@ File_Error make_directory(String_View path) noexcept {
     if (error == File_Error::NONE) return File_Error::NONE;
     if (error != File_Error::ALREADY_EXISTS) return error;
 
-    File_Info info{};
+    File_Info info;
     if (get_file_info(path, &info) == File_Error::NONE && info.type == File_Type::DIRECTORY) {
         return File_Error::NONE;
     }
@@ -394,7 +394,7 @@ File_Error visit_directory(String_View path, Directory_Visitor visitor, void *us
     NOSTD_ASSERT(visitor != nullptr);
     if (is_empty(path)) return File_Error::INVALID_PATH;
 
-    String full{};
+    String full;
     init(&full);
     append(&full, path);
 
@@ -505,12 +505,9 @@ File_Error write(Buffered_Writer *writer, const void *data, usize bytes) noexcep
     return File_Error::NONE;
 }
 
-namespace detail {
-
-bool writer_overflow(void *user, Format_Buffer *buffer, usize needed) noexcept {
+bool detail::writer_overflow(void *user, Format_Buffer *buffer, [[maybe_unused]] usize needed) noexcept {
     NOSTD_ASSERT(user != nullptr);
     NOSTD_ASSERT(buffer != nullptr);
-    (void)needed;
 
     auto *writer = static_cast<Buffered_Writer *>(user);
     writer->size += buffer->size;
@@ -524,8 +521,6 @@ bool writer_overflow(void *user, Format_Buffer *buffer, usize needed) noexcept {
     buffer->capacity = writer->capacity;
     return writer->capacity > 1;
 }
-
-} // namespace detail
 
 void init(Buffered_Reader *reader, File *file, usize capacity, Allocator allocator) noexcept {
     NOSTD_ASSERT(reader != nullptr);

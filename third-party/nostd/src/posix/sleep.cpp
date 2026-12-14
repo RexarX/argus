@@ -14,7 +14,7 @@ void sleep_span(Duration duration) noexcept {
     if (duration.nanoseconds <= 0) return;
 
     const s64 seconds = duration.nanoseconds / NANOSECONDS_PER_SECOND;
-    struct timespec request{};
+    struct timespec request = {};
     request.tv_sec = static_cast<time_t>(seconds);
     if (static_cast<s64>(request.tv_sec) != seconds) [[unlikely]] {
         NOSTD_PANIC("Sleep duration is out of range!");
@@ -22,7 +22,7 @@ void sleep_span(Duration duration) noexcept {
     }
     request.tv_nsec = static_cast<long>(duration.nanoseconds % NANOSECONDS_PER_SECOND);
 
-    struct timespec remain{};
+    struct timespec remain = {};
     while (true) {
 #if NOSTD_OS_MACOS
         const int result = nanosleep(&request, &remain) == 0 ? 0 : errno;

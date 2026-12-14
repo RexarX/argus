@@ -131,7 +131,7 @@ File_Error open_file(File *file, String_View path, File_Mode mode, bool sequenti
     if (handle == INVALID_HANDLE) {
         const File_Error error = last_error();
         if (mode == File_Mode::CREATE_EXCLUSIVE && error == File_Error::ACCESS_DENIED) {
-            File_Attributes attributes{};
+            File_Attributes attributes;
             if (GetFileAttributesExW(native.data, 0, &attributes) != 0) return File_Error::ALREADY_EXISTS;
         }
         return error;
@@ -199,7 +199,7 @@ File_Error seek_file(File *file, s64 offset, Seek_Origin origin) noexcept {
         case CURRENT: method = FILE_CURRENT; break;
         case END:     method = FILE_END; break;
     }
-    Large_Integer distance{};
+    Large_Integer distance;
     distance.value = offset;
     if (SetFilePointerEx(to_file_handle(file->handle), distance, nullptr, method) == 0) return last_error();
     return File_Error::NONE;
@@ -211,8 +211,8 @@ File_Error sync_file(File *file) noexcept {
 }
 
 File_Error get_file_position(const File &file, u64 *position) noexcept {
-    Large_Integer distance{};
-    Large_Integer result{};
+    Large_Integer distance;
+    Large_Integer result;
     if (SetFilePointerEx(to_file_handle(file.handle), distance, &result, FILE_CURRENT) == 0) return last_error();
     if (result.value < 0) return File_Error::UNKNOWN;
     *position = static_cast<u64>(result.value);
@@ -220,7 +220,7 @@ File_Error get_file_position(const File &file, u64 *position) noexcept {
 }
 
 File_Error get_file_size(const File &file, u64 *size) noexcept {
-    Large_Integer result{};
+    Large_Integer result;
     if (GetFileSizeEx(to_file_handle(file.handle), &result) == 0) return last_error();
     if (result.value < 0) return File_Error::UNKNOWN;
     *size = static_cast<u64>(result.value);
@@ -231,7 +231,7 @@ File_Error get_path_info(String_View path, File_Info *info) noexcept {
     NOSTD_TEMPORARY_SCOPE();
     const Native_Path native = to_native_path(path);
 
-    File_Attributes attributes{};
+    File_Attributes attributes;
     if (GetFileAttributesExW(native.data, 0, &attributes) == 0) return last_error();
     const u64 written = (static_cast<u64>(attributes.written.high) << 32) | static_cast<u64>(attributes.written.low);
     info->size              = (static_cast<u64>(attributes.size_high) << 32) | static_cast<u64>(attributes.size_low);
@@ -247,7 +247,7 @@ File_Error delete_file(String_View path) noexcept {
     const File_Error error = last_error();
     if (error != File_Error::ACCESS_DENIED) return error;
 
-    File_Attributes attributes{};
+    File_Attributes attributes;
     if (GetFileAttributesExW(native.data, 0, &attributes) == 0) return error;
     if ((attributes.attributes & FILE_ATTRIBUTE_READONLY) == 0) return error;
     const Dword cleared = attributes.attributes & ~FILE_ATTRIBUTE_READONLY;
@@ -294,7 +294,7 @@ File_Error map_file(Mapped_File *mapped, String_View path) noexcept {
             nullptr);
     if (file == INVALID_HANDLE) return last_error();
 
-    Large_Integer size{};
+    Large_Integer size;
     if (GetFileSizeEx(file, &size) == 0) {
         const File_Error error = last_error();
         CloseHandle(file);
@@ -351,7 +351,7 @@ File_Error read_directory(String_View path, Directory_Callback callback, void *u
     const Native_Path native = to_native_path(path);
 
     wchar *pattern = find_pattern(native.data, native.size);
-    Find_Data data{};
+    Find_Data data;
     Handle find = FindFirstFileExW(
             pattern,
             FIND_INFO_BASIC,
@@ -381,7 +381,7 @@ bool is_directory_target(String_View path) noexcept {
     NOSTD_TEMPORARY_SCOPE();
     const Native_Path native = to_native_path(path);
     wchar *pattern           = find_pattern(native.data, native.size);
-    Find_Data data{};
+    Find_Data data;
     Handle find = FindFirstFileExW(
             pattern,
             FIND_INFO_BASIC,

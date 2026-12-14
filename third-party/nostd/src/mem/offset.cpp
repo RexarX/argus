@@ -363,7 +363,7 @@ u32 get_allocation_size(const Offset &offset, Offset_Allocation allocation) noex
 }
 
 Offset_Report get_report(const Offset &offset) noexcept {
-    Offset_Report report{};
+    Offset_Report report;
     if (offset.free_offset == 0 || offset.storage == nullptr) [[unlikely]] {
         return report;
     }
@@ -377,7 +377,7 @@ Offset_Report get_report(const Offset &offset) noexcept {
 }
 
 Offset_Report_Full get_full_report(const Offset &offset) noexcept {
-    Offset_Report_Full report{};
+    Offset_Report_Full report;
     if (offset.storage == nullptr) [[unlikely]] {
         return report;
     }

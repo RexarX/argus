@@ -46,7 +46,7 @@ NOSTD_API void rewind(Bump *bump, Bump_Mark mark) noexcept;
 }
 
 [[nodiscard]] constexpr Bump_Mark get_mark(const Bump &bump) noexcept {
-    Bump_Mark mark{};
+    Bump_Mark mark;
     mark.offset    = bump.offset;
     mark.last      = bump.last;
     mark.last_size = bump.last_size;

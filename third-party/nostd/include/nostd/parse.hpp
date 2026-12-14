@@ -334,7 +334,7 @@ struct Decimal_Float {
 
 template <typename Float>
 [[nodiscard]] constexpr auto convert_decimal(Parse_Decimal decimal) noexcept -> Decimal_Float<Float> {
-    Decimal_Float<Float> result{};
+    Decimal_Float<Float> result;
     result.value = signed_zero<Float>(decimal.negative);
     if (decimal.count == 0) return result;
 
@@ -454,7 +454,7 @@ constexpr void push_digit(Parse_Decimal *decimal, u8 digit, bool fraction) noexc
 
 template <Is_Integer T, Is_Character C>
 [[nodiscard]] constexpr auto parse_integer_text(Basic_String_View<C> text, u32 base) noexcept -> Parse_Result<T, C> {
-    Parse_Result<T, C> result{};
+    Parse_Result<T, C> result;
     result.remainder = text;
     NOSTD_ASSERT(base >= 2 && base <= 36, "Integer base (%) is outside 2..36!", base);
     if (base < 2 || base > 36) {
@@ -560,7 +560,7 @@ template <Is_Integer T, Is_Character C>
 
 template <Is_Floating Float, Is_Character C>
 [[nodiscard]] constexpr auto parse_float_text(Basic_String_View<C> text) noexcept -> Parse_Result<Float, C> {
-    Parse_Result<Float, C> result{};
+    Parse_Result<Float, C> result;
     result.remainder = text;
     if (is_empty(text)) {
         result.error = Parse_Error::INVALID;
@@ -595,7 +595,7 @@ template <Is_Floating Float, Is_Character C>
         return result;
     }
 
-    Parse_Decimal decimal{};
+    Parse_Decimal decimal;
     decimal.negative = negative;
     bool saw_digit   = false;
     bool saw_point   = false;
@@ -671,7 +671,7 @@ template <Is_Floating T, Is_Character C>
 
 template <Is_Character C>
 [[nodiscard]] constexpr auto parse_bool(Basic_String_View<C> text) noexcept -> Parse_Result<bool, C> {
-    Parse_Result<bool, C> result{};
+    Parse_Result<bool, C> result;
     result.remainder = text;
     usize consumed   = 0;
     if (detail::starts_with_word(text, "true", &consumed)) {

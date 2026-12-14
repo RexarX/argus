@@ -48,7 +48,7 @@ template <> struct Random_Unsigned<u64> { using Type = u64; };
 
 // Expands one seed word into a full state with splitmix64.
 [[nodiscard]] constexpr Random_State create_random_state(u64 seed) noexcept {
-    Random_State state{};
+    Random_State state;
     state.s[0] = detail::splitmix64(&seed);
     state.s[1] = detail::splitmix64(&seed);
     state.s[2] = detail::splitmix64(&seed);

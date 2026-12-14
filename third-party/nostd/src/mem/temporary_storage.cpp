@@ -8,12 +8,12 @@ namespace nostd {
 namespace {
 
 // The arena belongs to the calling thread, so these are not shared atomics.
-thread_local Arena g_arena{};
+thread_local Arena g_arena;
 thread_local bool g_ready = false;
 
 [[nodiscard]] Arena *ensure_temporary_storage() noexcept {
     if (!g_ready) {
-        Arena_Options options{};
+        Arena_Options options;
         options.backing = HEAP_ALLOCATOR;
         init(&g_arena, options);
         g_ready = g_arena.head != nullptr;

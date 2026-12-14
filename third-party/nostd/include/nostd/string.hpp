@@ -224,7 +224,7 @@ template <Is_Character T>
         usize base_count,
         const T *text,
         usize text_size) noexcept -> Borrowed_Text<T> {
-    Borrowed_Text<T> borrowed{};
+    Borrowed_Text<T> borrowed;
     borrowed.data = text;
     borrowed.size = text_size;
     if (text_size == 0) [[unlikely]] {
@@ -404,7 +404,7 @@ template <Is_Character T>
 [[nodiscard]] constexpr auto create_string(
         Basic_String_View<T> text,
         Allocator allocator = get_allocator()) noexcept -> Basic_String<T> {
-    Basic_String<T> string{};
+    Basic_String<T> string;
     init(&string, allocator, text.size);
     append(&string, text);
     return string;
@@ -737,7 +737,7 @@ template <typename Part, Is_Character T>
         }
     }
 
-    Basic_String<T> result{};
+    Basic_String<T> result;
     init(&result, allocator, total);
     for (usize index = 0; index < parts.size; index += 1) {
         append(&result, parts[index]);
@@ -757,7 +757,7 @@ template <Is_Character T>
         NOSTD_ASSERT(is_valid(allocator));
     }
 
-    Array<Basic_String_View<T>> parts{};
+    Array<Basic_String_View<T>> parts;
     init(&parts, 0, allocator);
     usize start = 0;
     for (usize index = 0; index < text.size; index += 1) {
@@ -785,7 +785,7 @@ template <Is_Character T>
         NOSTD_ASSERT(is_valid(allocator));
     }
 
-    Array<Basic_String_View<T>> parts{};
+    Array<Basic_String_View<T>> parts;
     init(&parts, 0, allocator);
     usize start = 0;
     while (start <= text.size) {
@@ -998,8 +998,8 @@ template <Is_Character T, usize N>
         NOSTD_PANIC("replace_all() expects a non-empty pattern!");
     }
 
-    detail::Borrowed_Text<T> old_text{};
-    detail::Borrowed_Text<T> new_text{};
+    detail::Borrowed_Text<T> old_text;
+    detail::Borrowed_Text<T> new_text;
     if consteval {
         old_text = detail::borrow_text(get_allocator(), string->data, N + 1, pattern.data, pattern.size);
         new_text = detail::borrow_text(get_allocator(), string->data, N + 1, replacement.data, replacement.size);
@@ -1220,7 +1220,7 @@ template <Is_Character T, typename... Args>
     NOSTD_ASSERT(string != nullptr);
 
     // Do not call init(): it would write a NUL over the first stored unit.
-    Basic_Format_Buffer<T> buffer{};
+    Basic_Format_Buffer<T> buffer;
     buffer.data     = string->data;
     buffer.size     = string->size;
     buffer.capacity = string->data == nullptr ? 0 : string->capacity + 1;
@@ -1240,7 +1240,7 @@ template <Is_Character T, typename... Args>
         const Args &...args) noexcept {
     NOSTD_ASSERT(string != nullptr);
 
-    Basic_Format_Buffer<T> buffer{};
+    Basic_Format_Buffer<T> buffer;
     buffer.data     = string->data;
     buffer.size     = string->size;
     buffer.capacity = string->data == nullptr ? 0 : string->capacity + 1;
@@ -1262,7 +1262,7 @@ template <typename... Args>
         const Args &...args) noexcept {
     NOSTD_ASSERT(is_valid(allocator));
 
-    String result{};
+    String result;
     init(&result, allocator);
     const Format_Error error = format_append(&result, fmt, args...);
     (void)error;
@@ -1276,7 +1276,7 @@ template <typename... Args>
         const Args &...args) noexcept {
     NOSTD_ASSERT(is_valid(allocator));
 
-    String result{};
+    String result;
     init(&result, allocator);
     const Format_Error error = format_append(&result, fmt, args...);
     (void)error;
@@ -1307,7 +1307,7 @@ template <Is_Character T, usize N, typename... Args>
     NOSTD_ASSERT(string != nullptr);
     NOSTD_ASSERT(string->size <= N, "String size (%) exceeds capacity (%)!", string->size, N);
 
-    Basic_Format_Buffer<T> buffer{};
+    Basic_Format_Buffer<T> buffer;
     buffer.data     = string->data;
     buffer.size     = string->size;
     buffer.capacity = N + 1;
@@ -1326,7 +1326,7 @@ template <Is_Character T, usize N, typename... Args>
     NOSTD_ASSERT(string != nullptr);
     NOSTD_ASSERT(string->size <= N, "String size (%) exceeds capacity (%)!", string->size, N);
 
-    Basic_Format_Buffer<T> buffer{};
+    Basic_Format_Buffer<T> buffer;
     buffer.data     = string->data;
     buffer.size     = string->size;
     buffer.capacity = N + 1;

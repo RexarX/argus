@@ -20,11 +20,11 @@ u64 g_seed         = make_process_seed();
 u32 g_thread_count = 0;
 
 struct Thread_Random {
-    Random_State state = {};
-    bool ready         = false;
+    Random_State state;
+    bool ready = false;
 };
 
-thread_local Thread_Random g_thread{};
+thread_local Thread_Random g_thread;
 
 } // namespace
 

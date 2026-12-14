@@ -15,6 +15,18 @@ using posix::Copy_Status;
 using posix::Descriptor;
 using posix::File_Handle;
 using posix::Native_Path;
+using posix::Thread_Handle;
+using posix::Mutex;
+using posix::Read_Write_Mutex;
+using posix::Condition_Variable;
+using posix::Mutex_Storage;
+using posix::Read_Write_Mutex_Storage;
+using posix::Condition_Variable_Storage;
+
+// Darwin's user-space semaphore is a Mach port name.
+using Semaphore_Handle  = u32;
+using Semaphore_Storage = Semaphore_Handle;
+
 using posix::get_last_error;
 using posix::to_file_handle;
 // `data` stays in temporary storage until rewind or destroy_temporary_storage.

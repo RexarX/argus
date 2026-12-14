@@ -11,7 +11,6 @@ namespace {
 
 constexpr Dword HIGH_RESOLUTION_TIMER = 0x00000002u;
 constexpr Dword TIMER_ALL_ACCESS      = 0x001F0003u;
-constexpr Dword WAIT_FOREVER          = 0xFFFFFFFFu;
 constexpr s64 MAX_SLEEP_MILLISECONDS  = 0xFFFFFFFEll;
 
 [[nodiscard]] void *high_resolution_timer() noexcept {
@@ -20,7 +19,7 @@ constexpr s64 MAX_SLEEP_MILLISECONDS  = 0xFFFFFFFEll;
         bool failed  = false;
     };
     // One timer per thread. SetWaitableTimer is not safe to share across threads.
-    thread_local Timer timer{};
+    thread_local Timer timer;
     if (timer.handle != nullptr || timer.failed) return timer.handle;
 
     timer.handle = CreateWaitableTimerExW(nullptr, nullptr, HIGH_RESOLUTION_TIMER, TIMER_ALL_ACCESS);
@@ -47,12 +46,12 @@ void sleep_span(Duration duration) noexcept {
     if (timer != nullptr) {
         s64 ticks = duration.nanoseconds / 100;
         if (duration.nanoseconds % 100 != 0) ticks += 1;
-        Large_Integer due{};
+        Large_Integer due;
         due.value = -ticks;
         if (SetWaitableTimer(timer, &due, 0, nullptr, nullptr, 0) == 0) [[unlikely]] {
             NOSTD_PANIC("Sleep failed!");
         }
-        if (WaitForSingleObject(timer, WAIT_FOREVER) != 0) [[unlikely]] {
+        if (WaitForSingleObject(timer, WAIT_FOREVER) != WAIT_SIGNALED) [[unlikely]] {
             NOSTD_PANIC("Sleep failed!");
         }
         return;

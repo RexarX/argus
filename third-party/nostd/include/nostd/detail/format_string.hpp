@@ -35,7 +35,7 @@ struct Format_Error_Text {
 };
 
 [[nodiscard]] constexpr Format_Error_Text get_format_error_text(Format_Error error) noexcept {
-    Format_Error_Text text{};
+    Format_Error_Text text;
     switch (error) {
         using enum Format_Error;
         case NONE:                 text.data = "none"; text.size = 4; break;
@@ -136,7 +136,7 @@ constexpr Format_Token next_token(
         usize size,
         usize *cursor,
         usize *implicit) noexcept {
-    Format_Token token{};
+    Format_Token token;
     usize position = *cursor;
     token.begin    = position;
     if (data == nullptr || position >= size) {
@@ -254,7 +254,7 @@ constexpr void mark_used(Format_Check *check, usize index) noexcept {
         const char *text,
         usize size,
         usize argument_count) noexcept {
-    Format_Check result{};
+    Format_Check result;
     if (text == nullptr) {
         if (size != 0) return result;
         size = 0;
@@ -330,7 +330,7 @@ struct Runtime_Format_String {
 };
 
 [[nodiscard]] constexpr Runtime_Format_String runtime_format(const char *text, usize size) noexcept {
-    Runtime_Format_String result{};
+    Runtime_Format_String result;
     result.data = text;
     result.size = size;
     return result;

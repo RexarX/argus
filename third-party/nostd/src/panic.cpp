@@ -18,8 +18,8 @@ void write_location(const Source_Code_Location &location) noexcept {
     String_View file_name     = location.file != nullptr ? String_View{location.file} : String_View{"?"};
     String_View function_name = location.function != nullptr ? String_View{location.function} : String_View{"?"};
 
-    char storage[SOURCE_LOCATION_TEXT_CAPACITY];
-    Format_Buffer buffer{};
+    char storage[SOURCE_LOCATION_TEXT_CAPACITY] = {};
+    Format_Buffer buffer;
     init(&buffer, storage, SOURCE_LOCATION_TEXT_CAPACITY);
     format_to(&buffer, "\n  at %:%:% in %\n", file_name, location.line, location.column, function_name);
     write_stderr(to_string_view(buffer));

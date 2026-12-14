@@ -46,7 +46,7 @@ template <typename Unit>
 [[nodiscard]] constexpr Decoded decode_utf8(Slice<Unit> text) noexcept {
     static_assert(sizeof(Unit) == 1, "decode_utf8 requires a 1-byte code unit!");
 
-    Decoded result{};
+    Decoded result;
     if (is_empty(text)) return result;
 
     const u8 lead = static_cast<u8>(text.data[0]);
@@ -99,7 +99,7 @@ template <typename Unit>
 [[nodiscard]] constexpr Decoded decode_utf16(Slice<Unit> text) noexcept {
     static_assert(sizeof(Unit) == 2, "decode_utf16 requires a 2-byte code unit!");
 
-    Decoded result{};
+    Decoded result;
     if (is_empty(text)) return result;
 
     const u32 unit = static_cast<u32>(text.data[0]);
@@ -208,7 +208,7 @@ template <typename Unit>
         return decode_utf16(text);
     } else {
         static_assert(sizeof(Unit) == 4, "transcode requires a 1, 2, or 4 byte code unit!");
-        Decoded decoded{};
+        Decoded decoded;
         if (is_empty(text)) return decoded;
         decoded.code_point = sanitize_scalar(static_cast<u32>(text.data[0]));
         decoded.size       = 1;
@@ -233,13 +233,13 @@ template <typename In, typename Out>
 [[nodiscard]] constexpr auto transcode(
         Slice<In> text,
         Allocator allocator) noexcept -> Encoded<Out> {
-    Encoded<Out> result{};
+    Encoded<Out> result;
     if (is_empty(text)) return result;
 
     usize units  = 0;
     usize cursor = 0;
     while (cursor < text.size) {
-        Slice<In> rest{};
+        Slice<In> rest;
         rest.data             = text.data + cursor;
         rest.size             = text.size - cursor;
         const Decoded decoded = decode_text(rest);
@@ -266,7 +266,7 @@ template <typename In, typename Out>
     usize written = 0;
     cursor        = 0;
     while (cursor < text.size) {
-        Slice<In> rest{};
+        Slice<In> rest;
         rest.data             = text.data + cursor;
         rest.size             = text.size - cursor;
         const Decoded decoded = decode_text(rest);
@@ -391,13 +391,13 @@ template <typename Unit>
 [[nodiscard]] constexpr Utf8_Converted utf8_to_lower(Slice<Unit> text, Slice<char> destination) noexcept {
     static_assert(sizeof(Unit) == 1, "utf8_to_lower requires a 1-byte code unit!");
 
-    Utf8_Converted result{};
+    Utf8_Converted result;
     if (is_empty(text)) return result;
 
     const bool dry_run = destination.data == nullptr;
     usize cursor       = 0;
     while (cursor < text.size) {
-        Slice<Unit> rest{};
+        Slice<Unit> rest;
         rest.data = text.data + cursor;
         rest.size = text.size - cursor;
         const Decoded decoded = decode_utf8(rest);
@@ -447,7 +447,7 @@ template <typename Unit>
         while (start > limit && (static_cast<u8>(text.data[start]) & 0xC0u) == 0x80u) {
             start -= 1;
         }
-        Slice<Unit> window{};
+        Slice<Unit> window;
         window.data = text.data + start;
         window.size = text.size - start;
         const Decoded decoded = decode_utf8(window);
@@ -458,13 +458,13 @@ template <typename Unit>
         if (text.size >= 2 && last >= 0xDC00u && last <= 0xDFFFu) {
             const u32 high = static_cast<u32>(text.data[text.size - 2]);
             if (high >= 0xD800u && high <= 0xDBFFu) {
-                Slice<Unit> pair{};
+                Slice<Unit> pair;
                 pair.data = text.data + text.size - 2;
                 pair.size = 2;
                 return decode_utf16(pair);
             }
         }
-        Slice<Unit> tail{};
+        Slice<Unit> tail;
         tail.data = text.data + text.size - 1;
         tail.size = 1;
         return decode_utf16(tail);

@@ -79,7 +79,7 @@ constexpr usize IO_CHUNK = 0x40000000u;
         }
     }
 
-    struct stat status{};
+    struct stat status = {};
     if (::fstat(from, &status) == 0) ::fchmod(to, status.st_mode & 0777);
     return File_Error::NONE;
 }
@@ -187,7 +187,7 @@ File_Error get_file_position(const File &file, u64 *position) noexcept {
 }
 
 File_Error get_file_size(const File &file, u64 *size) noexcept {
-    struct stat status{};
+    struct stat status = {};
     if (::fstat(to_file_handle(file.handle), &status) != 0) return last_error();
     if (status.st_size < 0) return File_Error::UNKNOWN;
     *size = static_cast<u64>(status.st_size);
@@ -198,7 +198,7 @@ File_Error get_path_info(String_View path, File_Info *info) noexcept {
     NOSTD_TEMPORARY_SCOPE();
     const Native_Path native = to_native_path(path);
 
-    struct stat status{};
+    struct stat status = {};
     if (::lstat(native.data, &status) != 0) return last_error();
     if (status.st_size < 0) return File_Error::UNKNOWN;
     info->size              = static_cast<u64>(status.st_size);
@@ -252,7 +252,7 @@ File_Error map_file(Mapped_File *mapped, String_View path) noexcept {
     const int fd = ::open(native.data, O_RDONLY | O_CLOEXEC);
     if (fd < 0) return last_error();
 
-    struct stat status{};
+    struct stat status = {};
     if (::fstat(fd, &status) != 0) {
         const File_Error error = last_error();
         ::close(fd);
@@ -322,7 +322,7 @@ File_Error read_directory(String_View path, Directory_Callback callback, void *u
             default: type = File_Type::OTHER; break;
         }
         if (type == File_Type::NONE) {
-            struct stat status{};
+            struct stat status = {};
             if (::fstatat(descriptor, entry->d_name, &status, AT_SYMLINK_NOFOLLOW) == 0) {
                 type = type_from_mode(status.st_mode);
             } else {
@@ -340,7 +340,7 @@ File_Error read_directory(String_View path, Directory_Callback callback, void *u
 bool is_directory_target(String_View path) noexcept {
     NOSTD_TEMPORARY_SCOPE();
     const Native_Path native = to_native_path(path);
-    struct stat status{};
+    struct stat status = {};
     if (::stat(native.data, &status) != 0) return false;
     return S_ISDIR(status.st_mode);
 }

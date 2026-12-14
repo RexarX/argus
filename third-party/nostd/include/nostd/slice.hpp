@@ -103,7 +103,7 @@ template <typename T>
     NOSTD_ASSERT(view.data != nullptr || view.size == 0);
     NOSTD_ASSERT(offset <= view.size, "Slice offset (%) exceeds size (%)!", offset, view.size);
 
-    Slice<T> result{};
+    Slice<T> result;
     result.size = view.size - offset;
     if (view.data != nullptr) result.data = view.data + offset;
     return result;
@@ -118,7 +118,7 @@ template <typename T>
     NOSTD_ASSERT(offset <= view.size, "Slice offset (%) exceeds size (%)!", offset, view.size);
     NOSTD_ASSERT(count <= view.size - offset, "Slice count (%) exceeds remaining size (%)!", count, view.size - offset);
 
-    Slice<T> result{};
+    Slice<T> result;
     result.size = count;
     if (view.data != nullptr) result.data = view.data + offset;
     return result;
@@ -190,7 +190,7 @@ template <Is_Trivially_Copyable T>
         NOSTD_PANIC("Slice size is too large to convert to bytes!");
     }
 
-    Slice<const u8> bytes{};
+    Slice<const u8> bytes;
     bytes.data = reinterpret_cast<const u8 *>(view.data);
     bytes.size = byte_count;
     return bytes;
@@ -206,7 +206,7 @@ template <Is_Trivially_Copyable T>
         NOSTD_PANIC("Slice size is too large to convert to bytes!");
     }
 
-    Slice<u8> bytes{};
+    Slice<u8> bytes;
     bytes.data = reinterpret_cast<u8 *>(view.data);
     bytes.size = byte_count;
     return bytes;

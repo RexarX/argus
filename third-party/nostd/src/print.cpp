@@ -68,7 +68,7 @@ void chunk_code_point(Text_Chunk *chunk, u32 code_point) noexcept {
 
 template <typename Unit, typename Decode>
 void transcode(Standard_Stream stream, const Unit *data, usize size, Decode decode) noexcept {
-    Text_Chunk chunk{};
+    Text_Chunk chunk;
     chunk.stream = stream;
     usize cursor = 0;
     while (cursor < size) {

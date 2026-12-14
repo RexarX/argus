@@ -104,7 +104,7 @@ struct U128 {
     const u64 p2         = left_high * right_low;
     const u64 p3         = left_high * right_high;
     const u64 mid        = (p0 >> 32) + (p1 & 0xFFFFFFFFull) + (p2 & 0xFFFFFFFFull);
-    U128 result{};
+    U128 result;
     result.low  = (p0 & 0xFFFFFFFFull) | (mid << 32);
     result.high = p3 + (p1 >> 32) + (p2 >> 32) + (mid >> 32);
     return result;

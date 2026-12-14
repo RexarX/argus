@@ -15,6 +15,10 @@
 
 namespace nostd::windows {
 
+inline constexpr Dword WAIT_SIGNALED  = 0;
+inline constexpr Dword WAIT_TIMED_OUT = 258;
+inline constexpr Dword WAIT_FOREVER   = 0xFFFFFFFFu;
+
 inline constexpr Dword GENERIC_READ                 = 0x80000000u;
 inline constexpr Dword GENERIC_WRITE                = 0x40000000u;
 inline constexpr Dword FILE_APPEND_DATA             = 4;
@@ -93,7 +97,6 @@ __declspec(dllimport) void * NOSTD_WINAPI GetProcessHeap(void);
 __declspec(dllimport) void * NOSTD_WINAPI HeapAlloc(void *heap, nostd::windows::Dword flags, nostd::usize size);
 __declspec(dllimport) int NOSTD_WINAPI HeapFree(void *heap, nostd::windows::Dword flags, void *memory);
 
-
 __declspec(dllimport) int NOSTD_WINAPI CopyFileW(const wchar_t *from, const wchar_t *to, int fail_if_exists);
 __declspec(dllimport) int NOSTD_WINAPI CreateDirectoryW(const wchar_t *path, void *security);
 __declspec(dllimport) int NOSTD_WINAPI RemoveDirectoryW(const wchar_t *path);
@@ -160,8 +163,6 @@ __declspec(dllimport) int NOSTD_WINAPI SetFilePointerEx(
         nostd::windows::Large_Integer *result,
         nostd::windows::Dword method);
 
-
-
 __declspec(dllimport) nostd::windows::Dword NOSTD_WINAPI GetLastError(void);
 
 __declspec(dllimport) void * NOSTD_WINAPI GetStdHandle(nostd::windows::Dword which);
@@ -179,6 +180,7 @@ __declspec(dllimport) void NOSTD_WINAPI GetSystemInfo(nostd::windows::System_Inf
 
 __declspec(dllimport) int NOSTD_WINAPI QueryPerformanceCounter(nostd::windows::Large_Integer *count);
 __declspec(dllimport) int NOSTD_WINAPI QueryPerformanceFrequency(nostd::windows::Large_Integer *frequency);
+
 __declspec(dllimport) void NOSTD_WINAPI GetSystemTimePreciseAsFileTime(nostd::windows::File_Time *time);
 __declspec(dllimport) int NOSTD_WINAPI FileTimeToSystemTime(
         const nostd::windows::File_Time *file,
@@ -209,6 +211,43 @@ __declspec(dllimport) int NOSTD_WINAPI SetWaitableTimer(
         int resume);
 __declspec(dllimport) nostd::windows::Dword NOSTD_WINAPI WaitForSingleObject(void *handle, nostd::windows::Dword milliseconds);
 __declspec(dllimport) void NOSTD_WINAPI Sleep(nostd::windows::Dword milliseconds);
+__declspec(dllimport) int NOSTD_WINAPI SwitchToThread(void);
+__declspec(dllimport) nostd::windows::Dword NOSTD_WINAPI GetCurrentThreadId(void);
+__declspec(dllimport) nostd::windows::Dword NOSTD_WINAPI GetActiveProcessorCount(nostd::u16 group);
+__declspec(dllimport) nostd::windows::Dword NOSTD_WINAPI GetThreadId(void *thread);
+
+__declspec(dllimport) void NOSTD_WINAPI InitializeSRWLock(nostd::windows::Mutex *mutex);
+__declspec(dllimport) void NOSTD_WINAPI AcquireSRWLockExclusive(nostd::windows::Mutex *mutex);
+__declspec(dllimport) void NOSTD_WINAPI AcquireSRWLockShared(nostd::windows::Mutex *mutex);
+__declspec(dllimport) unsigned char NOSTD_WINAPI TryAcquireSRWLockExclusive(nostd::windows::Mutex *mutex);
+__declspec(dllimport) unsigned char NOSTD_WINAPI TryAcquireSRWLockShared(nostd::windows::Mutex *mutex);
+__declspec(dllimport) void NOSTD_WINAPI ReleaseSRWLockExclusive(nostd::windows::Mutex *mutex);
+__declspec(dllimport) void NOSTD_WINAPI ReleaseSRWLockShared(nostd::windows::Mutex *mutex);
+
+__declspec(dllimport) void NOSTD_WINAPI InitializeConditionVariable(nostd::windows::Condition_Variable *condition);
+__declspec(dllimport) int NOSTD_WINAPI SleepConditionVariableSRW(
+        nostd::windows::Condition_Variable *condition,
+        nostd::windows::Mutex *mutex,
+        nostd::windows::Dword milliseconds,
+        nostd::windows::Dword flags);
+__declspec(dllimport) void NOSTD_WINAPI WakeConditionVariable(nostd::windows::Condition_Variable *condition);
+__declspec(dllimport) void NOSTD_WINAPI WakeAllConditionVariable(nostd::windows::Condition_Variable *condition);
+
+__declspec(dllimport) void * NOSTD_WINAPI CreateSemaphoreW(
+        void *attributes,
+        long initial_count,
+        long maximum_count,
+        const wchar_t *name);
+__declspec(dllimport) int NOSTD_WINAPI ReleaseSemaphore(void *semaphore, long count, long *previous_count);
+
+__declspec(dllimport) int NOSTD_WINAPI InitializeSynchronizationBarrier(
+        nostd::windows::Barrier *barrier,
+        long participant_count,
+        long spin_count);
+__declspec(dllimport) int NOSTD_WINAPI EnterSynchronizationBarrier(
+        nostd::windows::Barrier *barrier,
+        nostd::windows::Dword flags);
+__declspec(dllimport) int NOSTD_WINAPI DeleteSynchronizationBarrier(nostd::windows::Barrier *barrier);
 
 __declspec(dllimport) void * NOSTD_WINAPI VirtualAlloc(
         void *address,

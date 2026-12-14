@@ -52,7 +52,7 @@ namespace {
 } // namespace
 
 Native_Path to_native_path(String_View path) noexcept {
-    Native_Path native{};
+    Native_Path native;
     const auto encoded =
             utf8_to_utf16(create_slice(path.data, path.size), get_temporary_allocator());
 

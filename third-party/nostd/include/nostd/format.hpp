@@ -255,7 +255,7 @@ template <Is_Floating T>
 
 template <Is_Floating T>
 [[nodiscard]] constexpr auto as_fixed(T value, u8 digits) noexcept -> Formatted_Float<T> {
-    Float_Spec spec{};
+    Float_Spec spec;
     spec.notation  = Float_Notation::FIXED;
     spec.precision = digits;
     return as_float(value, spec);
@@ -263,7 +263,7 @@ template <Is_Floating T>
 
 template <Is_Floating T>
 [[nodiscard]] constexpr auto as_scientific(T value, u8 digits) noexcept -> Formatted_Float<T> {
-    Float_Spec spec{};
+    Float_Spec spec;
     spec.notation  = Float_Notation::SCIENTIFIC;
     spec.precision = digits;
     return as_float(value, spec);
@@ -271,7 +271,7 @@ template <Is_Floating T>
 
 template <Is_Floating T>
 [[nodiscard]] constexpr auto as_shortest(T value) noexcept -> Formatted_Float<T> {
-    Float_Spec spec{};
+    Float_Spec spec;
     spec.notation = Float_Notation::SHORTEST;
     return as_float(value, spec);
 }
@@ -280,7 +280,7 @@ template <Is_Integer T>
 [[nodiscard]] constexpr auto as_hex(
         T value,
         u8 min_digits = 0) noexcept -> Formatted_Integer<T> {
-    Integer_Spec spec{};
+    Integer_Spec spec;
     spec.base       = Int_Base::HEX;
     spec.min_digits = min_digits;
     return {.value = value, .spec = spec};
@@ -290,7 +290,7 @@ template <Is_Integer T>
 [[nodiscard]] constexpr auto as_bin(
         T value,
         u8 min_digits = 0) noexcept -> Formatted_Integer<T> {
-    Integer_Spec spec{};
+    Integer_Spec spec;
     spec.base       = Int_Base::BINARY;
     spec.min_digits = min_digits;
     return {.value = value, .spec = spec};
@@ -300,7 +300,7 @@ template <Is_Integer T>
 [[nodiscard]] constexpr auto as_oct(
         T value,
         u8 min_digits = 0) noexcept -> Formatted_Integer<T> {
-    Integer_Spec spec{};
+    Integer_Spec spec;
     spec.base       = Int_Base::OCT;
     spec.min_digits = min_digits;
     return {.value = value, .spec = spec};
@@ -396,7 +396,7 @@ constexpr void append_magnitude(
 
 [[nodiscard]] constexpr u8 get_resolved_precision(Float_Spec spec) noexcept {
     if (spec.precision == FLOAT_PRECISION_DEFAULT) return 6;
-    if (spec.precision > 15) return 15;
+    if (spec.precision > 15)                       return 15;
     return spec.precision;
 }
 
@@ -435,6 +435,7 @@ constexpr u64 append_positive_decimal(
         u8 precision,
         bool keep_zeros) noexcept {
     NOSTD_ASSERT(buffer != nullptr);
+
     const Fixed_Digits parts = fixed_digits(value, precision);
     append_u64(buffer, parts.whole);
     append_fraction(buffer, parts.digits, precision, keep_zeros);
@@ -461,7 +462,7 @@ constexpr void append_ptr(Basic_Format_Buffer<Char> *buffer, const void *pointer
 
 template <typename Char>
 [[nodiscard]] constexpr auto make_counting_buffer() noexcept -> Basic_Format_Buffer<Char> {
-    Basic_Format_Buffer<Char> buffer{};
+    Basic_Format_Buffer<Char> buffer;
     return buffer;
 }
 
@@ -530,7 +531,7 @@ struct Float_Class {
 
 template <typename Float>
 [[nodiscard]] constexpr auto classify_float(Float value) noexcept -> Float_Class<Float> {
-    Float_Class<Float> result{};
+    Float_Class<Float> result;
     if constexpr (Is_Same<Float, f32>) {
         const u32 bits     = bit_cast<u32>(value);
         result.negative    = (bits >> 31) != 0;
@@ -550,9 +551,9 @@ template <typename Float>
         result.zero        = exponent == 0 && fraction == 0;
     }
 
-    if (result.nan) result.negative = false;
+    if (result.nan)                                         result.negative = false;
     if (!result.nan && !result.infinite && result.negative) result.magnitude = -value;
-    else if (!result.nan && !result.infinite) result.magnitude = value;
+    else if (!result.nan && !result.infinite)               result.magnitude = value;
     return result;
 }
 
@@ -648,7 +649,7 @@ constexpr void append_float_value(
         Basic_Format_Buffer<Char> *buffer,
         Float value,
         Float_Spec spec) noexcept {
-    const Float_Class<Float> kind = classify_float(value);
+    const auto kind = classify_float(value);
     if (kind.nan) [[unlikely]] {
         append_ascii(buffer, "nan");
         return;
@@ -843,6 +844,7 @@ constexpr void format_one(Basic_Format_Buffer<Char> *buffer, const Formatted_Flo
 template <typename Char, Is_Character Source, usize N>
 constexpr void format_argument(Basic_Format_Buffer<Char> *buffer, const Source (&literal)[N]) noexcept {
     NOSTD_ASSERT(buffer != nullptr);
+
     const usize count = literal[N - 1] == Source{} ? N - 1 : N;
     for (usize index = 0; index < count; index += 1) {
         append_code_unit(buffer, literal[index]);
@@ -866,6 +868,7 @@ template <Is_Character Char, typename T>
 constexpr void format_array(Basic_Format_Buffer<Char> *buffer, const T *data, usize size) noexcept {
     NOSTD_ASSERT(buffer != nullptr);
     NOSTD_ASSERT(data != nullptr || size == 0);
+
     append(buffer, static_cast<Char>('['));
     for (usize index = 0; index < size; index += 1) {
         if (index > 0) append_ascii(buffer, ", ");
@@ -1108,7 +1111,7 @@ constexpr Format_Error format_to(
         const Args &...args) noexcept {
     NOSTD_ASSERT(text != nullptr);
 
-    Basic_Format_Buffer<Char> buffer{};
+    Basic_Format_Buffer<Char> buffer;
     init(&buffer, text->data, Capacity);
     const Format_Error error = format_to(&buffer, fmt, args...);
     text->size               = buffer.size;
@@ -1124,7 +1127,7 @@ constexpr Format_Error format_to(
         const Args &...args) noexcept {
     NOSTD_ASSERT(text != nullptr);
 
-    Basic_Format_Buffer<Char> buffer{};
+    Basic_Format_Buffer<Char> buffer;
     init(&buffer, text->data, Capacity);
     const Format_Error error = format_to(&buffer, fmt, args...);
     text->size               = buffer.size;
@@ -1137,7 +1140,7 @@ template <usize Capacity, typename Char = char, typename... Args>
 [[nodiscard]] constexpr auto format(
         Identity<Format_String<Args...>> fmt,
         const Args &...args) noexcept -> Basic_Format_Text<Char, Capacity> {
-    Basic_Format_Text<Char, Capacity> text{};
+    Basic_Format_Text<Char, Capacity> text;
     format_to(&text, fmt, args...);
     return text;
 }
@@ -1146,7 +1149,7 @@ template <usize Capacity, typename Char = char, typename... Args>
 [[nodiscard]] constexpr auto format(
         const Runtime_Format_String &fmt,
         const Args &...args) noexcept -> Basic_Format_Text<Char, Capacity> {
-    Basic_Format_Text<Char, Capacity> text{};
+    Basic_Format_Text<Char, Capacity> text;
     format_to(&text, fmt, args...);
     return text;
 }
@@ -1218,9 +1221,9 @@ bool grow_format_spill(void *user, Basic_Format_Buffer<Char> *buffer, usize need
 template <typename Char, typename Format, typename... Args>
 auto format_spill_runtime(const Format &fmt, const Args &...args) noexcept
         -> Basic_Format_Text<Char, FORMAT_TEXT_CAPACITY> {
-    Basic_Format_Text<Char, FORMAT_TEXT_CAPACITY> text{};
-    Format_Spill<Char> spill{};
-    Basic_Format_Buffer<Char> buffer{};
+    Basic_Format_Text<Char, FORMAT_TEXT_CAPACITY> text;
+    Format_Spill<Char> spill;
+    Basic_Format_Buffer<Char> buffer;
     init(&buffer, text.data, FORMAT_TEXT_CAPACITY);
     buffer.overflow = grow_format_spill<Char>;
     buffer.user     = &spill;
@@ -1238,7 +1241,7 @@ constexpr auto format_with_spill(const Format &fmt, const Args &...args) noexcep
         -> Basic_Format_Text<Char, FORMAT_TEXT_CAPACITY> {
     // Constant evaluation keeps the stack buffer, so a longer result is truncated.
     if consteval {
-        Basic_Format_Text<Char, FORMAT_TEXT_CAPACITY> text{};
+        Basic_Format_Text<Char, FORMAT_TEXT_CAPACITY> text;
         format_to(&text, fmt, args...);
         return text;
     } else {
@@ -1248,17 +1251,17 @@ constexpr auto format_with_spill(const Format &fmt, const Args &...args) noexcep
 
 template <typename Char, typename Format, typename... Args>
 auto tformat_runtime(const Format &fmt, const Args &...args) noexcept -> Basic_Temporary_Format<Char> {
-    Format_Spill<Char> spill{};
+    Format_Spill<Char> spill;
     spill.minimum   = FORMAT_TEMPORARY_CAPACITY;
     spill.temporary = true;
 
-    Basic_Format_Buffer<Char> buffer{};
+    Basic_Format_Buffer<Char> buffer;
     init(&buffer, static_cast<Char *>(nullptr), 0);
     buffer.overflow = grow_format_spill<Char>;
     buffer.user     = &spill;
 
     const Format_Error error = format_to(&buffer, fmt, args...);
-    Basic_Temporary_Format<Char> text{};
+    Basic_Temporary_Format<Char> text;
     text.data    = spill.block;
     text.size    = buffer.size;
     text.dropped = buffer.dropped;
@@ -1316,4 +1319,3 @@ template <typename Char = char, typename... Args>
 }
 
 } // namespace nostd
-

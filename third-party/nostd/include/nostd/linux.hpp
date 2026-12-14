@@ -7,6 +7,8 @@
 
 #if NOSTD_OS_LINUX
 
+#include <semaphore.h>
+
 struct stat;
 
 namespace nostd::linux_os {
@@ -15,6 +17,19 @@ using posix::Copy_Status;
 using posix::Descriptor;
 using posix::File_Handle;
 using posix::Native_Path;
+using posix::Thread_Handle;
+using posix::Mutex;
+using posix::Read_Write_Mutex;
+using posix::Condition_Variable;
+using posix::Mutex_Storage;
+using posix::Read_Write_Mutex_Storage;
+using posix::Condition_Variable_Storage;
+
+using Semaphore_Storage = sem_t;
+using Semaphore_Handle  = Semaphore_Storage *;
+using Barrier           = pthread_barrier_t;
+using Barrier_Storage   = Barrier;
+
 using posix::get_last_error;
 using posix::to_file_handle;
 // `data` stays in temporary storage until rewind or destroy_temporary_storage.

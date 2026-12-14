@@ -6,10 +6,20 @@
 
 #if NOSTD_OS_POSIX
 
+#include <pthread.h>
+
 namespace nostd::posix {
 
 using Descriptor  = int;
 using File_Handle = Descriptor;
+
+using Thread_Handle               = pthread_t;
+using Mutex                       = pthread_mutex_t;
+using Read_Write_Mutex            = pthread_rwlock_t;
+using Condition_Variable          = pthread_cond_t;
+using Mutex_Storage               = Mutex;
+using Read_Write_Mutex_Storage    = Read_Write_Mutex;
+using Condition_Variable_Storage  = Condition_Variable;
 
 // copy_contents reports DONE when the bytes are in place, FALLBACK when the
 // caller should copy them itself, and FAILED when errno is the error.

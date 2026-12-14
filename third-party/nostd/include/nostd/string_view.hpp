@@ -47,7 +47,7 @@ template <typename T>
 template <typename T>
 [[nodiscard]] constexpr auto unmatched_left(
         Basic_String_View<T> view) noexcept -> Basic_String_Split<T> {
-    Basic_String_Split<T> result{};
+    Basic_String_Split<T> result;
     result.left = view;
     return result;
 }
@@ -55,7 +55,7 @@ template <typename T>
 template <typename T>
 [[nodiscard]] constexpr auto unmatched_right(
         Basic_String_View<T> view) noexcept -> Basic_String_Split<T> {
-    Basic_String_Split<T> result{};
+    Basic_String_Split<T> result;
     result.right = view;
     return result;
 }
@@ -94,7 +94,7 @@ template <typename T>
     NOSTD_ASSERT(view.data != nullptr || view.size == 0);
     NOSTD_ASSERT(offset <= view.size, "Slice offset (%) exceeded string view size (%)!", offset, view.size);
 
-    Basic_String_View<T> result{};
+    Basic_String_View<T> result;
     result.size = view.size - offset;
     if (view.data != nullptr) result.data = view.data + offset;
     return result;
@@ -106,7 +106,7 @@ template <typename T>
     NOSTD_ASSERT(offset <= view.size, "Slice offset (%) exceeded string view size (%)!", offset, view.size);
     NOSTD_ASSERT(count <= view.size - offset, "Slice count (%) exceeded remaining string view size (%)!", count, view.size - offset);
 
-    Basic_String_View<T> result{};
+    Basic_String_View<T> result;
     result.size = count;
     if (view.data != nullptr) result.data = view.data + offset;
     return result;
@@ -183,7 +183,7 @@ template <typename T>
         Basic_String_View<T> view,
         usize index,
         usize separator_size) noexcept -> Basic_String_Split<T> {
-    Basic_String_Split<T> result{};
+    Basic_String_Split<T> result;
     result.found = true;
     result.left  = slice(view, 0, index);
     result.right = slice(view, index + separator_size);
@@ -536,7 +536,7 @@ template <Is_Character T>
         usize text_index,
         Basic_String_View<T> pattern,
         usize pattern_index) noexcept {
-    Wildcard_Atom<T> atom{};
+    Wildcard_Atom<T> atom;
     if (pattern_index >= pattern.size || text_index >= text.size) return atom;
 
     const T lead = pattern.data[pattern_index];
@@ -663,7 +663,7 @@ template <typename Char, usize Capacity>
 [[nodiscard]] constexpr auto to_string_view(
         const Basic_Format_Text<Char, Capacity> &text) noexcept -> Basic_String_View<Char> {
     if (text.allocated != nullptr) return create_string_view(text.allocated, text.size);
-    if (text.size == 0) return {};
+    if (text.size == 0)            return {};
     return create_string_view(text.data, text.size);
 }
 

@@ -6,13 +6,44 @@
 
 #if NOSTD_OS_WINDOWS
 
+struct _RTL_SRWLOCK;
+struct _RTL_CONDITION_VARIABLE;
+struct _RTL_BARRIER;
+
 namespace nostd::windows {
 
 static_assert(sizeof(wchar) == sizeof(char16), "Windows wchar must be UTF-16");
 
-using Handle      = void *;
-using Dword       = unsigned long;
-using File_Handle = Handle;
+using Handle            = void *;
+using Dword             = unsigned long;
+using File_Handle       = Handle;
+using Thread_Handle     = Handle;
+using Semaphore_Handle  = Handle;
+using Semaphore_Storage = Handle;
+
+using Mutex              = ::_RTL_SRWLOCK;
+using Read_Write_Mutex   = ::_RTL_SRWLOCK;
+using Condition_Variable = ::_RTL_CONDITION_VARIABLE;
+using Barrier            = ::_RTL_BARRIER;
+
+// Inline storage with the SDK layout. Native getters expose the opaque SDK types.
+struct Mutex_Storage {
+    void *state = nullptr;
+};
+
+using Read_Write_Mutex_Storage = Mutex_Storage;
+
+struct Condition_Variable_Storage {
+    void *state = nullptr;
+};
+
+struct Barrier_Storage {
+    Dword reserved1   = 0;
+    Dword reserved2   = 0;
+    uptr reserved3[2] = {};
+    Dword reserved4   = 0;
+    Dword reserved5   = 0;
+};
 
 // Same bit pattern as the Win32 invalid handle. That name is a macro, so this one differs.
 inline const auto INVALID_HANDLE = reinterpret_cast<Handle>(~uptr{0});

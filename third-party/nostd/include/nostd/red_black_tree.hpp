@@ -268,7 +268,7 @@ template <Is_Trivial_Value T>
     }
 
     if (tree->nodes.size == 0) {
-        Red_Black_Tree_Node<T> sentinel{};
+        Red_Black_Tree_Node<T> sentinel;
         append(&tree->nodes, sentinel);
     }
     if (tree->nodes.size > U32_MAX) [[unlikely]] {
@@ -276,7 +276,7 @@ template <Is_Trivial_Value T>
         NOSTD_PANIC("Red-black tree node index exceeds u32!");
     }
 
-    Red_Black_Tree_Node<T> node{};
+    Red_Black_Tree_Node<T> node;
     append(&tree->nodes, node);
     return static_cast<u32>(tree->nodes.size - 1);
 }
@@ -395,7 +395,7 @@ template <Is_Trivial_Value T, typename Less>
 
     const Red_Black_Tree_Node<T> &current = tree.nodes.data[node];
     if (current.left == node || current.right == node) return {};
-    if (has_low && !less(*low, current.value)) return {};
+    if (has_low && !less(*low, current.value))   return {};
     if (has_high && !less(current.value, *high)) return {};
     if (current.left != 0) {
         if (current.left >= tree.nodes.size || tree.nodes.data[current.left].parent != node) return {};
@@ -612,6 +612,7 @@ template <Is_Trivial_Value T, typename Less>
     requires Is_Less_Function<Less, T>
 [[nodiscard]] constexpr bool remove(Red_Black_Tree<T> *tree, const T &value, const Less &less) noexcept {
     NOSTD_ASSERT(tree != nullptr);
+
     const T saved  = value;
     const u32 node = detail::find(*tree, saved, less);
     if (node == 0) return false;
@@ -693,6 +694,7 @@ template <Is_Trivial_Value T>
         NOSTD_ASSERT(false, "max() expects a non-empty range (size: %)!", tree.size);
         NOSTD_PANIC("max() expects a non-empty range!");
     }
+
     return *get_value(tree, node);
 }
 
@@ -700,7 +702,7 @@ template <Is_Trivial_Value T, typename U>
 [[nodiscard]] constexpr bool operator==(const Red_Black_Tree<T> &left, const Red_Black_Tree<U> &right) noexcept {
     static_assert(Is_Equal_Comparable<T, U>, "operator==() expects the element types to support ==!");
     if (left.size != right.size) return false;
-    if (left.size == 0) return true;
+    if (left.size == 0)          return true;
 
     u32 left_node  = detail::get_leftmost(left, left.root);
     u32 right_node = detail::get_leftmost(right, right.root);
@@ -737,13 +739,13 @@ template <Is_Trivial_Value T, typename Less>
     requires Is_Less_Function<Less, T>
 [[nodiscard]] constexpr bool is_valid(const Red_Black_Tree<T> &tree, const Less &less) noexcept {
     if (tree.nodes.size == 0) return tree.size == 0 && tree.root == 0 && tree.free_head == 0;
-    const Red_Black_Tree_Node<T> &sentinel = tree.nodes.data[0];
+    const auto &sentinel = tree.nodes.data[0];
     if (sentinel.color != Red_Black_Color::BLACK || sentinel.parent != 0 || sentinel.left != 0 || sentinel.right != 0) {
         return false;
     }
     if ((tree.root == 0) != (tree.size == 0)) return false;
     if (tree.root != 0) {
-        if (tree.nodes.data[tree.root].parent != 0) return false;
+        if (tree.nodes.data[tree.root].parent != 0)                     return false;
         if (tree.nodes.data[tree.root].color != Red_Black_Color::BLACK) return false;
     }
 

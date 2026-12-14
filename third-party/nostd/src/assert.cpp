@@ -34,8 +34,8 @@ bool default_assertion_handler(
 
     auto file_name     = location.file != nullptr ? String_View{location.file} : String_View{"?"};
     auto function_name = location.function != nullptr ? String_View{location.function} : String_View{"?"};
-    char storage[SOURCE_LOCATION_TEXT_CAPACITY];
-    Format_Buffer buffer{};
+    char storage[SOURCE_LOCATION_TEXT_CAPACITY] = {};
+    Format_Buffer buffer;
     init(&buffer, storage, SOURCE_LOCATION_TEXT_CAPACITY);
     format_to(&buffer, "  at %:%:% in %\n", file_name, location.line, location.column, function_name);
     write_stderr(to_string_view(buffer));

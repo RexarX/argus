@@ -50,7 +50,7 @@ template <typename T>
         usize size) noexcept -> Basic_String_View<T> {
     NOSTD_ASSERT(data != nullptr || size == 0);
 
-    Basic_String_View<T> view{};
+    Basic_String_View<T> view;
     view.data = data;
     view.size = size;
     return view;

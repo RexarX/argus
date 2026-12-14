@@ -36,7 +36,12 @@ NOSTD_API void rewind_temporary_storage(Arena_Mark mark) noexcept;
     return {.proc = temporary_allocator_proc, .data = nullptr};
 }
 
+#if NOSTD_OS_WINDOWS && defined(NOSTD_BUILD_SHARED) && !defined(NOSTD_BUILDING) && defined(__clang__)
+// Clang cannot use the address of a DLL-imported function as a constant expression.
+inline const Allocator TEMPORARY_ALLOCATOR = get_temporary_allocator();
+#else
 inline constexpr Allocator TEMPORARY_ALLOCATOR = get_temporary_allocator();
+#endif
 
 } // namespace nostd
 

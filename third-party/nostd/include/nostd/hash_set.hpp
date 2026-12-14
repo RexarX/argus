@@ -111,7 +111,7 @@ template <Is_Trivial_Value K, typename Hash, typename Equal>
             &set->entries, &set->slots, &set->slots_filled, saved_key, Hash{}, Equal{});
     if (spot.found) return false;
 
-    Hash_Set_Entry<K> entry{};
+    Hash_Set_Entry<K> entry;
     entry.hash = spot.hash;
     entry.slot = spot.slot;
     entry.key  = saved_key;
