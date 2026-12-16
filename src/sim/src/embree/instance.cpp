@@ -54,7 +54,7 @@ auto trace_thunk(void* scene, nostd::Slice<const Ray> rays,
 
 }
 
-extern const Backend_VTable TABLE{
+extern const Backend_VTable TABLE = {
     .create_instance   = &create_instance_thunk,
     .destroy_instance  = &destroy_thunk,
     .create_scene      = &create_scene_thunk,

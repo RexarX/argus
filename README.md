@@ -427,9 +427,11 @@ A version 1 scene can look like this:
 - `optimizer` accepts `hybrid`, `adaptive_hybrid`,
   `differential_evolution`, or `random`. Defaults are seed `0`,
   `evaluations: 256`, `population: 16`, `mutation: 0.8`,
-  `crossover: 0.9`, and `batch_size: 1`. A supplied synchronous dispatcher
-  uses the batch limit. Without one, evaluations run inline. Optional positive
-  `worker_count` is saved for future use.
+  `crossover: 0.9`, and `batch_size: 4`. Optional `worker_count` defaults to
+  four workers, or the available core count if lower. An explicit count can
+  exceed the core count. The number of active workers is bounded by the batch
+  size. Set `worker_count: 1` for batches evaluated on the calling thread.
+  A supplied synchronous dispatcher controls its own worker count.
 
 - [Embree](https://github.com/RenderKit/embree) - CPU ray tracing used by the first backend
 - [Embree v4.4.1](https://github.com/RenderKit/embree/releases/tag/v4.4.1) - binaries CMake downloads

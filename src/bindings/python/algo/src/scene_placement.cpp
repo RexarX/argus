@@ -17,6 +17,7 @@
 #include <nostd/array.hpp>
 #include <nostd/defer.hpp>
 #include <nostd/spin_lock.hpp>
+#include <nostd/thread.hpp>
 #include <nostd/types.hpp>
 
 #include <pybind11/cast.h>
@@ -38,15 +39,16 @@ struct Scene_Options {
     py::object rule;
     py::object dispatcher;
     nostd::Spin_Lock lock;
+    argus::detail::Search_Pool pool;
 };
 
-nostd::Spin_Lock* lock_scene(const Owner<Prepared_Scene*>& storage) {
+Scene_Options* lock_scene(const Owner<Prepared_Scene*>& storage) {
     auto* options = static_cast<Scene_Options*>(
         PyCapsule_GetPointer(storage.data.ptr(), nullptr));
     if (!nostd::try_lock(&options->lock)) {
         throw py::value_error("Prepared scene is already solving!");
     }
-    return &options->lock;
+    return options;
 }
 
 }
@@ -63,6 +65,7 @@ void bind_prepared_scene(py::module_& m) {
                                   py::list(),
                                   std::move(rule),
                                   std::move(dispatcher),
+                                  {},
                                   {}};
             const auto lifetime = own_state(state);
             const auto& scene   = *get<Scene_Config>(config, common::SCENE_CONFIG);
@@ -72,14 +75,24 @@ void bind_prepared_scene(py::module_& m) {
             }
             const auto terms = make_terms(&state->buffers, state->settings,
                                           lidar_count, &scratch_words);
+            const bool native = state->dispatcher.is_none();
+            if (native) {
+                const auto width = argus::detail::get_search_batch_width(
+                    scene.search.batch_size, scene.search.evaluations);
+                const auto workers = scene.search.worker_count;
+                const auto cores = workers == 0 ? nostd::get_core_count() : 0u;
+                state->pool.workers =
+                    argus::detail::get_search_worker_count(workers, width, cores);
+            }
             const Scene_Prepare_Options options{
                 terms,
                 scratch_words,
                 max_bounces,
                 state->rule.is_none() ? nullptr : constraint,
                 state->rule.ptr(),
-                state->dispatcher.is_none() ? nullptr : dispatch,
-                &state->dispatcher};
+                native ? dispatch_native : dispatch,
+                native ? static_cast<void*>(&state->pool)
+                       : static_cast<void*>(&state->dispatcher)};
             const auto result = checked(argus::prepare_scene(
                 scene, *get<argus::sim::Instance>(instance, INSTANCE),
                 options));
@@ -97,9 +110,10 @@ void bind_prepared_scene(py::module_& m) {
         "optimize_scene",
         [](const py::capsule& handle) {
             auto* storage = owner<Prepared_Scene*>(handle, PREPARED_SCENE);
-            auto* lock    = lock_scene(*storage);
+            auto* options = lock_scene(*storage);
             defer {
-                nostd::unlock(lock);
+                argus::detail::destroy(&options->pool);
+                nostd::unlock(&options->lock);
             };
             Placement_Report report{};
             const auto result = run(
@@ -111,9 +125,9 @@ void bind_prepared_scene(py::module_& m) {
         "apply_scene_winner",
         [](const py::capsule& config, const py::capsule& handle) {
             auto* storage = owner<Prepared_Scene*>(handle, PREPARED_SCENE);
-            auto* lock    = lock_scene(*storage);
+            auto* options = lock_scene(*storage);
             defer {
-                nostd::unlock(lock);
+                nostd::unlock(&options->lock);
             };
             check(argus::apply_scene_winner(
                       get<Scene_Config>(config, common::SCENE_CONFIG), *storage->value)
@@ -133,9 +147,9 @@ void bind_prepared_scene(py::module_& m) {
         "get_scene_winner",
         [](const py::capsule& handle) {
             auto* storage = owner<Prepared_Scene*>(handle, PREPARED_SCENE);
-            auto* lock    = lock_scene(*storage);
+            auto* options = lock_scene(*storage);
             defer {
-                nostd::unlock(lock);
+                nostd::unlock(&options->lock);
             };
             const auto poses = argus::get_scene_winner(*storage->value);
             return py::make_tuple(copy_lidars(poses.lidars), poses.mirrors,

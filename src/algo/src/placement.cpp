@@ -5,6 +5,7 @@
 
 #include <argus/allocator.hpp>
 #include <argus/coverage.hpp>
+#include <argus/detail/search_pool.hpp>
 #include <argus/sim/scan.hpp>
 #include <argus/target.hpp>
 #include <argus/utils/array.hpp>
@@ -12,6 +13,7 @@
 #include <nostd/array.hpp>
 #include <nostd/assert.hpp>
 #include <nostd/checked.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/math.hpp>
 
 namespace argus {
@@ -524,11 +526,9 @@ Error dispatch_placement(void* user, usize count, Search_Job job,
 auto search_placement(nostd::Slice<const Bound> bounds, Workspace* working,
                       nostd::Slice<f32> candidate,
                       const Search_Options& options) noexcept -> Result<f32> {
-    const auto count =
-        options.dispatch == nullptr
-            ? usize{1}
-            : nostd::min(options.evaluations, options.concurrency);
-    bool free = false;
+    const auto count = detail::get_search_batch_width(options.concurrency,
+                                                      options.evaluations);
+    bool free        = false;
     for (const auto bound : bounds) {
         free |= bound.min < bound.max;
     }
@@ -538,10 +538,10 @@ auto search_placement(nostd::Slice<const Bound> bounds, Workspace* working,
     }
 
     auto& first          = *static_cast<Placement_State*>(working->user);
-    const auto allocator = get_default_allocator();
-    nostd::Array<Placement_Lane> lanes{.allocator = allocator};
-    nostd::Array<Workspace> workspaces{.allocator = allocator};
-    Result<f32> result{};
+    const auto allocator = MIMALLOC_ALLOCATOR;
+    nostd::Array<Placement_Lane> lanes = {.allocator = allocator};
+    nostd::Array<Workspace> workspaces = {.allocator = allocator};
+    Result<f32> result;
     if (!try_resize(&lanes, count) || !try_resize(&workspaces, count)) {
         result.error =
             fail(Error::OUT_OF_MEMORY, "Could not allocate placement lanes!");
@@ -586,10 +586,19 @@ auto search_placement(nostd::Slice<const Bound> bounds, Workspace* working,
                                  .user    = &lane.state};
         }
         if (is_success(result)) {
-            Placement_Batch batch{&options, workspaces, lanes, first.report};
-            auto search          = options;
-            search.dispatch      = dispatch_placement;
-            search.dispatch_user = &batch;
+            detail::Search_Pool pool;
+            defer {
+                detail::destroy(&pool);
+            };
+            auto dispatch_options = options;
+            detail::use_search_pool(&dispatch_options, &pool, count);
+            Placement_Batch batch = {.options    = &dispatch_options,
+                                     .workspaces = workspaces,
+                                     .lanes      = lanes,
+                                     .report     = first.report};
+            auto search           = options;
+            search.dispatch       = dispatch_placement;
+            search.dispatch_user  = &batch;
             result = optimize(bounds, score_placement, workspaces, candidate,
                               search);
         }
@@ -638,18 +647,18 @@ auto run_placement(const Placement& placement, Workspace* workspace,
                         workspace->mirrors.size)) {
         return {.error = fail(Error::INVALID, "Invalid placement workspace!")};
     }
-    const auto allocator = get_default_allocator();
-    Placement_State state{.placement = &placement,
-                          .devices   = {.allocator = allocator},
-                          .obstacles = {.allocator = allocator},
-                          .rotations = {.allocator = allocator},
-                          .report    = report};
-    nostd::Array<Lidar> lidars{.allocator = allocator};
-    nostd::Array<Mirror> mirrors{.allocator = allocator};
-    nostd::Array<Bound> bounds{.allocator = allocator};
-    nostd::Array<f32> candidate{.allocator = allocator};
-    nostd::Array<usize> bins{.allocator = allocator};
-    Result<Candidate_Score> result{};
+    const auto allocator         = MIMALLOC_ALLOCATOR;
+    Placement_State state        = {.placement = &placement,
+                                    .devices   = {.allocator = allocator},
+                                    .obstacles = {.allocator = allocator},
+                                    .rotations = {.allocator = allocator},
+                                    .report    = report};
+    nostd::Array<Lidar> lidars   = {.allocator = allocator};
+    nostd::Array<Mirror> mirrors = {.allocator = allocator};
+    nostd::Array<Bound> bounds   = {.allocator = allocator};
+    nostd::Array<f32> candidate  = {.allocator = allocator};
+    nostd::Array<usize> bins     = {.allocator = allocator};
+    Result<Candidate_Score> result;
     if (!try_resize(&state.devices, device_count) ||
         !try_resize(&state.obstacles, placement.check_collisions
                                           ? placement.obstacles.size
@@ -788,12 +797,12 @@ auto run_setup(const Placement_Setup& setup, Workspace* workspace,
         return {.error = fail(Error::INVALID, "Missing placement problem!")};
     }
 
-    const auto allocator = get_default_allocator();
-    nostd::Array<Placement_Device> devices{.allocator = allocator};
-    nostd::Array<Surface_Mount> mounts{.allocator = allocator};
-    nostd::Array<Target> targets{.allocator = allocator};
-    nostd::Array<f32> params{.allocator = allocator};
-    Result<Candidate_Score> result{};
+    const auto allocator                   = MIMALLOC_ALLOCATOR;
+    nostd::Array<Placement_Device> devices = {.allocator = allocator};
+    nostd::Array<Surface_Mount> mounts     = {.allocator = allocator};
+    nostd::Array<Target> targets           = {.allocator = allocator};
+    nostd::Array<f32> params               = {.allocator = allocator};
+    Result<Candidate_Score> result;
     usize sliding = 0;
     if (!try_resize(&devices, setup.settings.size) ||
         !try_resize(&mounts, setup.settings.size)) {
@@ -882,15 +891,16 @@ auto run_setup(const Placement_Setup& setup, Workspace* workspace,
                 mount->u == 1.0f ? 0.0f : mount->v / (1.0f - mount->u);
         }
 
-        auto problem    = *workspace->problem;
-        problem.targets = targets;
-        auto work       = *workspace;
-        work.problem    = &problem;
-        const Placement placement{.devices          = devices,
-                                  .obstacles        = setup.obstacles,
-                                  .constraint       = setup.constraint,
-                                  .user             = setup.user,
-                                  .check_collisions = setup.check_collisions};
+        auto problem              = *workspace->problem;
+        problem.targets           = targets;
+        auto work                 = *workspace;
+        work.problem              = &problem;
+        const Placement placement = {
+            .devices          = devices,
+            .obstacles        = setup.obstacles,
+            .constraint       = setup.constraint,
+            .user             = setup.user,
+            .check_collisions = setup.check_collisions};
         result =
             run_placement(placement, &work, params, lidar_rotations,
                           mirror_rotations, options, report, preview, anchors);

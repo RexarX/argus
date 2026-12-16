@@ -19,6 +19,7 @@
 #include <argus/workspace.hpp>
 
 #include <nostd/array.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/math.hpp>
 #include <nostd/print.hpp>
 #include <nostd/slice.hpp>
@@ -300,14 +301,19 @@ int main(int argc, const char* argv[]) {
                      .yaw    = 0.0f};
     auto loaded = argus::import_mesh(argv[2]);
     if (!argus::is_success(loaded)) return 1;
+    defer {
+        argus::destroy(&loaded.value);
+    };
     auto config = load_lidar_config(argv[3]);
     if (!argus::is_success(config) ||
         config.value.collider.kind != Scene_Collider_Kind::BOX) {
         nostd::println("Expected a LiDAR preset with a box collider!");
         argus::destroy(&config.value);
-        argus::destroy(&loaded.value);
         return 1;
     }
+    defer {
+        argus::destroy(&config.value);
+    };
 
     const auto mesh      = argus::create_view(loaded.value);
     const auto instance  = argus::sim::create_instance(sim::Backend::EMBREE);
@@ -317,26 +323,27 @@ int main(int argc, const char* argv[]) {
                             .target_primitives = {.allocator = allocator},
                             .hits              = {.allocator = allocator},
                             .scratch           = {.allocator = allocator}};
+    defer {
+        argus::destroy(&demo.pattern);
+        argus::destroy(&demo.surface);
+        nostd::destroy(&demo.scratch);
+        nostd::destroy(&demo.hits);
+        nostd::destroy(&demo.target_primitives);
+        argus::destroy(&demo.obstacle);
+        nostd::destroy(&demo.target_faces);
+    };
 
     int status = 1;
     if (argus::is_success(instance)) {
         const auto scene = argus::sim::create_scene(instance.value, mesh);
         if (argus::is_success(scene)) {
+            defer {
+                argus::sim::destroy(scene.value);
+            };
             demo.scene = scene.value;
             status     = run(&demo, mesh, preset, config.value);
-            argus::sim::destroy(scene.value);
         }
         argus::sim::destroy(instance.value);
     }
-
-    argus::destroy(&demo.pattern);
-    argus::destroy(&demo.surface);
-    nostd::destroy(&demo.scratch);
-    nostd::destroy(&demo.hits);
-    nostd::destroy(&demo.target_primitives);
-    argus::destroy(&demo.obstacle);
-    nostd::destroy(&demo.target_faces);
-    argus::destroy(&config.value);
-    argus::destroy(&loaded.value);
     return status;
 }

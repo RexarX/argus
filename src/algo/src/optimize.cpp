@@ -3,11 +3,13 @@
 #include <argus/allocator.hpp>
 #include <argus/bound.hpp>
 #include <argus/detail/nostd_types.hpp>
+#include <argus/detail/search_pool.hpp>
 #include <argus/error.hpp>
 #include <argus/workspace.hpp>
 
 #include <nostd/assert.hpp>
 #include <nostd/checked.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/math.hpp>
 #include <nostd/mem/allocator.hpp>
 #include <nostd/random.hpp>
@@ -52,7 +54,7 @@ auto score_batch(const Score& score, nostd::Slice<f32> vectors,
 template <typename Score>
 auto search(nostd::Slice<const Bound> bounds, Score score,
             nostd::Slice<f32> params, usize workspace_count,
-            const Search_Options& options) noexcept -> Result<f32> {
+            Search_Options options) noexcept -> Result<f32> {
     NOSTD_ASSERT(params.size == bounds.size);
     const bool adaptive = options.method == Search_Method::ADAPTIVE_HYBRID;
     const bool hybrid   = adaptive || options.method == Search_Method::HYBRID;
@@ -113,12 +115,9 @@ auto search(nostd::Slice<const Bound> bounds, Score score,
                               "Search population is too large!")};
     }
 
-    const auto allocator = get_default_allocator();
-    const auto batch_width =
-        options.dispatch == nullptr
-            ? usize{1}
-            : nostd::min(nostd::min(options.concurrency, workspace_count),
-                         options.evaluations - 1);
+    const auto allocator   = MIMALLOC_ALLOCATOR;
+    const auto batch_width = detail::get_search_batch_width(
+        nostd::min(options.concurrency, workspace_count), options.evaluations);
     usize batch_values     = 0;
     usize parameter_values = 0;
     auto* storage          = nostd::allocate_array<f64>(allocator, total);
@@ -144,6 +143,16 @@ auto search(nostd::Slice<const Bound> bounds, Score score,
                               "Could not allocate search buffers!")};
     }
 
+    detail::Search_Pool pool;
+    defer {
+        detail::destroy(&pool);
+    };
+    detail::use_search_pool(&options, &pool, batch_width);
+    defer {
+        if (batch_width > 1) nostd::free(allocator, results);
+        nostd::free(allocator, vectors);
+        nostd::free(allocator, storage);
+    };
     auto* parent   = storage;
     auto* next     = storage + values;
     auto* best     = vectors + batch_values;
@@ -179,7 +188,7 @@ auto search(nostd::Slice<const Bound> bounds, Score score,
     const auto read_score = [&](usize slot, f64* value) noexcept {
         const auto result = results[slot];
         if (!is_success(result)) {
-            return options.dispatch != nullptr && batch_width > 1
+            return batch_width > 1
                        ? fail(result.error, "Candidate evaluation failed!")
                        : result.error;
         }
@@ -368,9 +377,6 @@ auto search(nostd::Slice<const Bound> bounds, Score score,
             params[index] = best[index];
         }
     }
-    if (batch_width > 1) nostd::free(allocator, results);
-    nostd::free(allocator, vectors);
-    nostd::free(allocator, storage);
     if (error != Error::NONE) return {.error = error};
     return {.value = static_cast<f32>(best_score)};
 }

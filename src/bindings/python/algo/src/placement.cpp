@@ -17,6 +17,7 @@
 #include <argus/types.hpp>
 #include <argus/workspace.hpp>
 
+#include <nostd/defer.hpp>
 #include <nostd/math.hpp>
 #include <nostd/slice.hpp>
 #include <nostd/types.hpp>
@@ -397,7 +398,10 @@ void bind_placement(py::module_& m) {
             auto lidar_frames =
                 make_buffer<Float3x3>(&scratch, work.lidars.size);
             auto mirror_frames = make_buffer<Float3x3>(&scratch, mirrors.size);
-            const auto options = options_for(settings, bins, &dispatcher);
+            argus::detail::Search_Pool pool;
+            defer { argus::detail::destroy(&pool); };
+            const auto options = options_for(settings, bins, &dispatcher,
+                                             &pool);
             const auto anchors = make_buffer<Placement_Anchor>(
                 &scratch, placement.settings.size);
             Placement_Report report{};
@@ -428,7 +432,10 @@ void bind_placement(py::module_& m) {
             auto lidar_frames =
                 make_buffer<Float3x3>(&scratch, work.lidars.size);
             auto mirror_frames = make_buffer<Float3x3>(&scratch, mirrors.size);
-            const auto options = options_for(settings, bins, &dispatcher);
+            argus::detail::Search_Pool pool;
+            defer { argus::detail::destroy(&pool); };
+            const auto options = options_for(settings, bins, &dispatcher,
+                                             &pool);
             const auto devices = make_buffer<Placement_Device>(
                 &scratch, placement.settings.size);
             for (usize i = 0; i < devices.size; ++i) {

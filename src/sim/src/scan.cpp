@@ -10,6 +10,7 @@
 
 #include <nostd/array.hpp>
 #include <nostd/assert.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/math.hpp>
 #include <nostd/slice.hpp>
 #include <nostd/types.hpp>
@@ -232,11 +233,12 @@ auto cast(Scene scene, nostd::Slice<const Lidar> lidars,
     NOSTD_ASSERT(mirror_rotations.size == 0 ||
                  mirror_rotations.size == mirrors.size);
 
-    nostd::Array<Frame> frames{.allocator = get_default_allocator()};
+    nostd::Array<Frame> frames = {.allocator = MIMALLOC_ALLOCATOR};
     if (!nostd::try_reserve(&frames, mirrors.size)) {
         return {.error = fail(Error::OUT_OF_MEMORY,
                               "Could not allocate mirror frames!")};
     }
+    defer { nostd::destroy(&frames); };
     for (usize index = 0; index < mirrors.size; ++index) {
         const Mirror& mirror = mirrors[index];
         const Float3x3 pose =
@@ -268,12 +270,10 @@ auto cast(Scene scene, nostd::Slice<const Lidar> lidars,
         const auto cast   = cast_lidar(scene, lidar, pose, frames, max_bounces,
                                        nostd::slice(hits, offset, count));
         if (!is_success(cast)) [[unlikely]] {
-            nostd::destroy(&frames);
             return {.error = cast.error};
         }
         offset += count;
     }
-    nostd::destroy(&frames);
     return {};
 }
 

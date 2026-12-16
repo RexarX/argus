@@ -7,6 +7,7 @@
 #include <argus/types.h>
 #include <argus/allocator.hpp>
 #include <argus/bound.hpp>
+#include <argus/detail/search_pool.hpp>
 #include <argus/error.hpp>
 #include <argus/optimize.hpp>
 #include <argus/workspace.hpp>
@@ -52,7 +53,8 @@ Argus_Status search_options(const Argus_Search_Options* input,
             {input->bins, input->bin_count},
             input->dispatch == nullptr ? nullptr : dispatch_search,
             const_cast<Argus_Search_Options*>(input),
-            input->concurrency};
+            input->concurrency,
+            input->worker_count};
     return ARGUS_OK;
 }
 
@@ -87,7 +89,7 @@ Argus_Search_Options argus_search_options(void) noexcept {
             native.crossover,  static_cast<Argus_Search_Method>(native.method),
             nullptr,           0,
             nullptr,           nullptr,
-            native.concurrency};
+            native.concurrency, native.worker_count};
 }
 
 Argus_Status argus_optimize(const Argus_Bound* bounds, size_t count,
@@ -106,11 +108,8 @@ Argus_Status argus_optimize(const Argus_Bound* bounds, size_t count,
     nostd::Slice<Bound> native;
     nostd::Slice<Workspace> workspaces;
     result = convert(&arena, bounds, count, &native);
-    const usize lanes =
-        search.dispatch == nullptr
-            ? 1
-            : nostd::max(usize{1},
-                         nostd::min(search.evaluations, search.concurrency));
+    const auto lanes = argus::detail::get_search_batch_width(
+        search.concurrency, search.evaluations);
     if (result == ARGUS_OK && !make_slice(&arena, lanes, &workspaces)) {
         result = out_of_memory();
     }

@@ -1,4 +1,5 @@
 set(ARGUS_ALGO_HEADERS
+    include/argus/detail/search_pool.hpp
     include/argus/algo.hpp
     include/argus/bound.hpp
     include/argus/context.hpp
@@ -11,8 +12,13 @@ set(ARGUS_ALGO_HEADERS
 )
 
 set(ARGUS_ALGO_SOURCES
+    src/collision.cpp
+    src/collision.hpp
     src/coverage.cpp
     src/optimize.cpp
+    src/placement.cpp
+    src/placement_internal.hpp
+    src/scene_placement.cpp
     src/target.cpp
 )
 
@@ -43,7 +49,7 @@ target_link_libraries(argus_algo PUBLIC argus::core)
 if(TARGET argus_sim)
   target_link_libraries(argus_algo PUBLIC argus::sim)
   target_compile_definitions(argus_algo PUBLIC ARGUS_ENABLE_SIM)
-  target_sources(argus_algo PRIVATE src/placement.cpp src/collision.cpp)
+  target_sources(argus_algo PRIVATE src/collision.cpp src/placement.cpp)
   target_link_libraries(argus_algo PRIVATE argus::lib::fcl)
 endif()
 

@@ -13,8 +13,8 @@ endif()
 
 if(ARGUS_BUILD_ALGO)
   list(APPEND _argus_python_sources
-    algo/src/module.cpp
     algo/src/coverage.cpp
+    algo/src/module.cpp
     algo/src/optimize.cpp
     algo/src/placement.cpp
     algo/src/scene_placement.cpp
@@ -24,16 +24,16 @@ endif()
 
 if(ARGUS_BUILD_SIM)
   list(APPEND _argus_python_sources
-    sim/src/module.cpp
+    sim/src/scene/manager.cpp
+    sim/src/scene/scene.cpp
+    sim/src/systems/entities.cpp
+    sim/src/systems/scan.cpp
+    sim/src/systems/trace.cpp
     sim/src/backend.cpp
     sim/src/instance.cpp
-    sim/src/scene/scene.cpp
+    sim/src/module.cpp
     sim/src/scan.cpp
-    sim/src/world.cpp
-    sim/src/scene/manager.cpp
-    sim/src/systems/entities.cpp
-    sim/src/systems/trace.cpp
-    sim/src/systems/scan.cpp)
+    sim/src/world.cpp)
   list(APPEND _argus_python_libs argus::sim)
 endif()
 

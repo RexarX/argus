@@ -19,8 +19,8 @@ struct Prepared_Scene;
 
 /// @brief Runtime settings supplied by the C++ caller.
 /// @details Terms and callback contexts are borrowed for the prepared scene's
-/// lifetime. Scorers and constraints must support concurrent calls when the
-/// supplied dispatcher runs jobs concurrently.
+/// lifetime. Scorers, constraints, and backends must support concurrent calls
+/// when placement evaluates with multiple workers.
 struct Scene_Prepare_Options {
     nostd::Slice<const Term> terms;
     usize scratch_words             = 0;

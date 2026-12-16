@@ -11,6 +11,7 @@
 #include <nostd/array.hpp>
 #include <nostd/assert.hpp>
 #include <nostd/checked.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/mem/allocator.hpp>
 
 #include <assimp/cimport.h>
@@ -99,15 +100,17 @@ auto import_mesh(const char* path, nostd::Allocator allocator) noexcept
     if (!is_success(result)) return {.error = result.error};
 
     const aiScene& scene = *result.value;
-    Mesh loaded          = create_mesh_with(allocator);
-    Error error          = Error::NONE;
+    defer {
+        aiReleaseImport(&scene);
+    };
+    Mesh loaded = create_mesh_with(allocator);
+    Error error = Error::NONE;
     for (unsigned int index = 0; index < scene.mNumMeshes; ++index) {
         const aiMesh* mesh = scene.mMeshes[index];
         if (!has_triangles(mesh)) continue;
         error = append_geometry(&loaded, *mesh);
         if (error != Error::NONE) break;
     }
-    aiReleaseImport(&scene);
     if (error != Error::NONE) {
         destroy(&loaded);
         return {.error = error};
@@ -122,7 +125,10 @@ auto import_scene(const char* path, nostd::Allocator allocator) noexcept
     const auto result = read_file(path);
     if (!is_success(result)) return {.error = result.error};
 
-    const aiScene& scene  = *result.value;
+    const aiScene& scene = *result.value;
+    defer {
+        aiReleaseImport(&scene);
+    };
     Geometry_Scene loaded = create_geometry_scene_with(allocator);
     auto error            = Error::NONE;
     if (!nostd::try_reserve(&loaded.meshes, scene.mNumMeshes)) {
@@ -137,7 +143,6 @@ auto import_scene(const char* path, nostd::Allocator allocator) noexcept
             if (error != Error::NONE) break;
         }
     }
-    aiReleaseImport(&scene);
     if (error != Error::NONE) {
         destroy(&loaded);
         return {.error = error};

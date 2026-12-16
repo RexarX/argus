@@ -404,7 +404,8 @@ auto prepare_scene(const Scene_Config& config, sim::Instance instance,
             .method        = SEARCH_METHODS[static_cast<usize>(search.method)],
             .dispatch      = options.dispatch,
             .dispatch_user = options.dispatch_user,
-            .concurrency = options.dispatch == nullptr ? 1 : search.batch_size};
+            .concurrency   = search.batch_size,
+            .worker_count  = search.worker_count};
     }
     if (error != Error::NONE) {
         destroy(prepared);

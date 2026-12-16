@@ -1,6 +1,7 @@
 #pragma once
 
 #include <argus/coverage.hpp>
+#include <argus/detail/search_pool.hpp>
 #include <argus/error.hpp>
 #include <argus/optimize.hpp>
 #ifdef ARGUS_ENABLE_SIM
@@ -38,9 +39,12 @@ auto make_terms(pybind11::list* owners, const pybind11::tuple& settings,
                 usize lidar_count, usize* scratch_words) -> nostd::Slice<Term>;
 Error dispatch(void* opaque, usize count, Search_Job job,
                void* context) noexcept;
+Error dispatch_native(void* pool, usize count, Search_Job job,
+                      void* context) noexcept;
 Search_Options options_for(Search_Options options,
                            nostd::Slice<const usize> bins,
-                           pybind11::object* dispatcher);
+                           pybind11::object* dispatcher,
+                           argus::detail::Search_Pool* pool);
 
 void bind_optimize(pybind11::module_& m);
 void bind_target(pybind11::module_& m);

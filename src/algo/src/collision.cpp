@@ -63,7 +63,7 @@ auto validate_solid(const Mesh_View& mesh) noexcept -> Result<void> {
         u32 high     = 0;
         bool forward = false;
     };
-    const auto allocator = get_default_allocator();
+    const auto allocator = MIMALLOC_ALLOCATOR;
     const auto count     = mesh.triangles.size * 3;
     auto* edges          = nostd::allocate_array<Edge>(allocator, count);
     if (edges == nullptr) {
@@ -302,7 +302,8 @@ auto prepare_collision(Collider collider) noexcept -> Result<Collision_Body> {
         collider.kind == Collider_Kind::SPHERE) {
         return {.value = {.collider = collider}};
     }
-    const auto allocator = get_default_allocator();
+    // Search slots may replace or destroy this model on a different thread.
+    const auto allocator = MIMALLOC_ALLOCATOR;
     void* memory = nostd::allocate(allocator, sizeof(Model), alignof(Model));
     if (memory == nullptr) {
         return {.error =

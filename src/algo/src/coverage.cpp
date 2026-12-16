@@ -17,6 +17,7 @@
 
 #include <nostd/array.hpp>
 #include <nostd/assert.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/math.hpp>
 #include <nostd/slice.hpp>
 
@@ -213,13 +214,15 @@ auto surface_voxels(const Context& context, const Mesh_View& mesh,
         return {.value = surface};
     }
 
-    const auto scratch_allocator = get_default_allocator();
-    nostd::Array<u32> local{.allocator = scratch_allocator};
-    nostd::Array<Weighted> samples{.allocator = scratch_allocator};
+    const auto scratch_allocator   = get_default_allocator();
+    nostd::Array<u32> local        = {.allocator = scratch_allocator};
+    nostd::Array<Weighted> samples = {.allocator = scratch_allocator};
+    defer {
+        nostd::destroy(&samples);
+    };
     const Error status = collect_samples(mesh, grid, &local, &samples);
     nostd::destroy(&local);
     if (status != Error::NONE) {
-        nostd::destroy(&samples);
         return {.error = status};
     }
 
@@ -234,7 +237,6 @@ auto surface_voxels(const Context& context, const Mesh_View& mesh,
     }
     if (!nostd::try_reserve(&surface.voxels, unique) ||
         !nostd::try_reserve(&surface.area, unique)) {
-        nostd::destroy(&samples);
         destroy(&surface);
         return {.error = fail(Error::OUT_OF_MEMORY,
                               "Could not allocate surface voxels!")};
@@ -248,7 +250,6 @@ auto surface_voxels(const Context& context, const Mesh_View& mesh,
             nostd::append(&surface.area, sample.area);
         }
     }
-    nostd::destroy(&samples);
     return {.value = surface};
 }
 
@@ -363,12 +364,15 @@ f32 hit_density_cv_metric(const Eval& eval, void* user) noexcept {
         return 0.0f;
     }
 
-    const auto allocator = get_default_allocator();
+    const auto allocator = MIMALLOC_ALLOCATOR;
     auto* data           = nostd::allocate_array<u32>(allocator, target_count);
     if (data == nullptr) {
         log::error("Could not allocate hit density counters!");
         return 0.0f;
     }
+    defer {
+        nostd::free(allocator, data);
+    };
     const auto counts = nostd::create_slice(data, target_count);
     usize cursor      = 0;
     for (const Lidar& lidar : eval.lidars) {
@@ -397,7 +401,6 @@ f32 hit_density_cv_metric(const Eval& eval, void* user) noexcept {
     }
 
     if (covered == 0) {
-        nostd::free(allocator, data);
         return 0.0F;
     }
 
@@ -408,7 +411,6 @@ f32 hit_density_cv_metric(const Eval& eval, void* user) noexcept {
         const f64 delta = static_cast<f64>(count) - mean;
         variance += delta * delta;
     }
-    nostd::free(allocator, data);
     variance /= static_cast<f64>(covered);
     if (mean == 0.0) return 0.0f;
     return static_cast<f32>(nostd::sqrt(variance) / mean);

@@ -26,15 +26,16 @@ if(ARGUS_BUILD_SIM AND ARGUS_BUILD_ALGO)
   )
 endif()
 
+if(ARGUS_BUILD_SIM AND ARGUS_BUILD_COMMON AND ARGUS_ENABLE_EMBREE_BACKEND AND ARGUS_BUILD_ALGO)
+  argus_add_example(NAME bistro SOURCES bistro.cpp)
+endif()
+
 if(ARGUS_BUILD_COMMON)
   argus_add_example(NAME config SOURCES config.cpp)
 endif()
 
 if(ARGUS_BUILD_SIM AND ARGUS_BUILD_COMMON AND ARGUS_ENABLE_EMBREE_BACKEND)
   argus_add_example(NAME scene SOURCES scene.cpp)
-  if(ARGUS_BUILD_ALGO)
-    argus_add_example(NAME bistro SOURCES bistro.cpp)
-  endif()
 endif()
 
 if(ARGUS_BUILD_C_BINDINGS)

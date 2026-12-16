@@ -2,21 +2,22 @@
 
 #include <binding.hpp>
 #include <id_binding.hpp>
-#include <argus/sim/id.h>
 #include <sim_binding.hpp>
 #include <world_binding.hpp>
 
+#include <argus/sim/id.h>
 #include <argus/sim/scene/manager.h>
 #include <argus/types.h>
-#include <argus/sim/entity.hpp>
-#include <argus/sim/handle.hpp>
 #include <argus/lidar.hpp>
 #include <argus/mirror.hpp>
+#include <argus/sim/entity.hpp>
+#include <argus/sim/handle.hpp>
 #include <argus/sim/scene/manager.hpp>
 #include <argus/sim/world.hpp>
 #include <argus/types.hpp>
 
 #include <nostd/array.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/types.hpp>
 
 #include <cstddef>
@@ -57,6 +58,9 @@ Argus_Status argus_sim_add_lidar(Argus_World* world, const Argus_Lidar* lidar,
     }
     Lidar_Input input;
     auto result = copy_lidars(&input, lidar, 1);
+    defer {
+        destroy(&input);
+    };
     if (result == ARGUS_OK) {
         Pattern pattern{.directions = input.directions};
         input.directions    = {};
@@ -64,14 +68,15 @@ Argus_Status argus_sim_add_lidar(Argus_World* world, const Argus_Lidar* lidar,
         const Entity entity = sim::add_lidar_entity(
             &world->value, sensor.position, sensor.orientation, sensor.scale,
             sensor.distance, &pattern);
-        destroy(&pattern);
+        defer {
+            destroy(&pattern);
+        };
         if (is_valid(entity)) {
             *out = to_id(entity);
         } else {
             result = out_of_memory();
         }
     }
-    destroy(&input);
     return result;
 }
 
@@ -98,6 +103,10 @@ Argus_Status argus_sim_add_meshes(Argus_World* world,
     }
     nostd::Array<sim::Mesh_Entity_Desc> input;
     nostd::Array<Entity> output;
+    defer {
+        nostd::destroy(&input);
+        nostd::destroy(&output);
+    };
     Argus_Status result = ARGUS_OK;
     if (!allocate(&input, count) || !allocate(&output, count)) {
         result = out_of_memory();
@@ -121,8 +130,6 @@ Argus_Status argus_sim_add_meshes(Argus_World* world,
             result = out_of_memory();
         }
     }
-    nostd::destroy(&input);
-    nostd::destroy(&output);
     return result;
 }
 

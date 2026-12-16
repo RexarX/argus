@@ -3,10 +3,10 @@
 #include "sim_bindings.hpp"
 
 #include <argus/allocator.hpp>
-#include <argus/sim/entity.hpp>
 #include <argus/lidar.hpp>
 #include <argus/math.hpp>
 #include <argus/mirror.hpp>
+#include <argus/sim/entity.hpp>
 #include <argus/sim/scene/manager.hpp>
 #include <argus/sim/world.hpp>
 #include <argus/types.hpp>
@@ -69,7 +69,10 @@ void bind_world(py::module_& m) {
             auto* world      = get<native::World>(handle, WORLD);
             const auto lidar = view(value);
             (void)count_rays({&lidar, 1});
-            auto pattern          = create_pattern_with(MIMALLOC_ALLOCATOR);
+            auto pattern = create_pattern_with(MIMALLOC_ALLOCATOR);
+            defer {
+                destroy(&pattern);
+            };
             const auto directions = lidar.pattern.directions;
             if (!nostd::try_reserve(&pattern.directions, directions.size))
                 throw std::bad_alloc{};
@@ -77,7 +80,6 @@ void bind_world(py::module_& m) {
             const auto entity = native::add_lidar_entity(
                 world, lidar.position, lidar.orientation, lidar.scale,
                 lidar.distance, &pattern);
-            destroy(&pattern);
             if (!is_valid(entity)) throw std::bad_alloc{};
             return to_id(entity);
         },

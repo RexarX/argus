@@ -7,7 +7,6 @@ set(ARGUS_C_ALGO_HEADERS
     include/argus/scene_placement.h
     include/argus/target.h
     include/argus/workspace.h
-    src/algo_binding.hpp
 )
 
 argus_add_c_module(
@@ -15,9 +14,10 @@ argus_add_c_module(
     CPP_TARGET argus_algo
     HEADERS ${ARGUS_C_ALGO_HEADERS}
     SOURCES
-        src/optimize.cpp
-        src/target.cpp
+        src/algo_binding.hpp
         src/coverage.cpp
+        src/optimize.cpp
         src/placement.cpp
         src/scene_placement.cpp
+        src/target.cpp
 )

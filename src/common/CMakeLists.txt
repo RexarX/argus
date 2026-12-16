@@ -17,8 +17,8 @@ target_compile_definitions(argus_yyjson_objects PRIVATE
 
 set(ARGUS_COMMON_HEADERS
     include/argus/common.hpp
-    include/argus/import.hpp
     include/argus/device_config.hpp
+    include/argus/import.hpp
     include/argus/lidar_config.hpp
     include/argus/mirror_config.hpp
     include/argus/scene_config.hpp
@@ -30,8 +30,8 @@ set(ARGUS_COMMON_SOURCES
     src/json_reflect.cpp
     src/lidar_config.cpp
     src/mirror_config.cpp
-    src/scene_config.cpp
     src/resource_files.cpp
+    src/scene_config.cpp
     $<TARGET_OBJECTS:argus_yyjson_objects>
 )
 

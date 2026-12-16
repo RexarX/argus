@@ -17,7 +17,7 @@ struct Bound;
 /// `cast`, and reduces the hits with `score`. `workspace->user` carries
 /// anything a custom callback needs.
 /// @param params Candidate, one value per bound
-/// @param workspace Per-thread sensors, hit buffers, and scene
+/// @param workspace Candidate slot with sensors, hit buffers, and scene
 /// @return Objective value
 using Objective = f32 (*)(nostd::Slice<const f32> params,
                           Workspace* workspace) noexcept;
@@ -56,12 +56,15 @@ struct Search_Options {
     /// Optional bin counts indexed by parameter. Zero denotes a scalar.
     /// Hybrid refinement polls the midpoint of alternate bins.
     nostd::Slice<const usize> bins;
-    /// Optional synchronous dispatcher. Custom evaluators and any shared
-    /// callback state must support concurrent calls when supplied.
+    /// Optional synchronous dispatcher that overrides the native pool.
     Search_Dispatch dispatch = nullptr;
     void* dispatch_user      = nullptr;
-    /// Upper bound on concurrent evaluations. Must be positive.
-    usize concurrency = 1;
+    /// Maximum candidates per batch. Must be positive.
+    usize concurrency = 4;
+    /// Native worker limit. Zero selects up to four available cores.
+    /// One runs batches on the caller. Callbacks must support concurrent calls
+    /// when dispatch evaluates candidates concurrently.
+    usize worker_count = 0;
 };
 
 /// @brief A finite objective value, or a candidate rejected by a constraint.
@@ -77,10 +80,9 @@ using Checked_Objective = Result<Candidate_Score> (*)(
 /// @brief Searches `bounds` for the parameter vector that raises `objective`.
 /// @details The search does not read lidars, mirrors, or hits. `params`
 /// enters as the initial guess and, on success, holds the best vector.
-/// The serial search uses the first workspace.
 /// @param bounds Inclusive range of each dimension
 /// @param objective score callback
-/// @param workspaces Per-thread scratch. At least one
+/// @param workspaces Independent scratch for each candidate slot. At least one
 /// @param params Initial guess on input, best vector on success
 /// @return Best objective value or a recoverable error.
 /// @warning Asserts in next cases:
@@ -96,8 +98,8 @@ using Checked_Objective = Result<Candidate_Score> (*)(
 /// @brief Searches with an explicitly configured checked objective.
 /// @param bounds Inclusive finite ranges
 /// @param objective Candidate evaluator
-/// @param workspaces Independent mutable buffers, one per concurrent job.
-/// Concurrency is capped by the number of workspaces. Inline uses the first
+/// @param workspaces Independent mutable buffers, one per candidate slot.
+/// Batch width is capped by the number of workspaces
 /// @param params Feasible-range initial guess on input, winner on success
 /// @param options Search controls. The budget counts rejected candidates
 /// @return Best score or an error. On error, `params` is unchanged
@@ -113,8 +115,8 @@ using Checked_Objective = Result<Candidate_Score> (*)(
 /// @brief Searches with explicit controls and an always-feasible objective.
 /// @param bounds Inclusive finite ranges
 /// @param objective Candidate evaluator returning a finite score
-/// @param workspaces Independent mutable buffers, one per concurrent job.
-/// Concurrency is capped by the number of workspaces. Inline uses the first
+/// @param workspaces Independent mutable buffers, one per candidate slot.
+/// Batch width is capped by the number of workspaces
 /// @param params Initial guess on input, winner on success
 /// @param options Search controls
 /// @return Best score or a recoverable error

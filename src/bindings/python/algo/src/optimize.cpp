@@ -8,6 +8,7 @@
 #include <argus/workspace.hpp>
 
 #include <nostd/algorithm.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/slice.hpp>
 #include <nostd/types.hpp>
 
@@ -113,15 +114,43 @@ Error dispatch(void* opaque, usize count, Search_Job job,
     return result;
 }
 
+Error dispatch_native(void* pool, usize count, Search_Job job,
+                      void* context) noexcept {
+    struct Batch {
+        Search_Job job;
+        void* context             = nullptr;
+        std::exception_ptr* error = nullptr;
+    };
+    Batch batch = {.job = job, .context = context, .error = callback_error};
+    return argus::detail::dispatch_pool(
+        pool, count,
+        [](void* data, usize index) noexcept {
+            const auto& batch = *static_cast<const Batch*>(data);
+            auto* previous    = callback_error;
+            callback_error    = batch.error;
+            batch.job(batch.context, index);
+            callback_error = previous;
+        },
+        &batch);
+}
+
 Search_Options options_for(Search_Options options,
                            nostd::Slice<const usize> bins,
-                           py::object* dispatcher) {
+                           py::object* dispatcher,
+                           argus::detail::Search_Pool* pool) {
     require(options.concurrency != 0 &&
                 options.method <= Search_Method::ADAPTIVE_HYBRID,
             "Invalid search options!");
-    options.bins          = bins;
-    options.dispatch      = dispatcher->is_none() ? nullptr : dispatch;
-    options.dispatch_user = dispatcher;
+    options.bins = bins;
+    if (dispatcher->is_none()) {
+        const auto width = argus::detail::get_search_batch_width(
+            options.concurrency, options.evaluations);
+        argus::detail::use_search_pool(&options, pool, width);
+        options.dispatch = dispatch_native;
+    } else {
+        options.dispatch      = dispatch;
+        options.dispatch_user = dispatcher;
+    }
     return options;
 }
 
@@ -154,7 +183,8 @@ void bind_optimize(py::module_& m) {
             [](Search_Options& value, u8 method) {
                 value.method = static_cast<Search_Method>(method);
             })
-        .def_readwrite("concurrency", &Search_Options::concurrency);
+        .def_readwrite("concurrency", &Search_Options::concurrency)
+        .def_readwrite("worker_count", &Search_Options::worker_count);
 
     m.def(
         "optimize",
@@ -163,12 +193,14 @@ void bind_optimize(py::module_& m) {
            nostd::Slice<const usize> bins, py::object dispatcher) {
             if (params.size != bounds.size)
                 throw py::value_error("Parameter and bound counts differ!");
-            const auto options = options_for(settings, bins, &dispatcher);
-            const auto lanes =
-                options.dispatch == nullptr
-                    ? usize{1}
-                    : nostd::max(usize{1}, nostd::min(options.evaluations,
-                                                      options.concurrency));
+            argus::detail::Search_Pool pool;
+            defer {
+                argus::detail::destroy(&pool);
+            };
+            const auto options =
+                options_for(settings, bins, &dispatcher, &pool);
+            const auto lanes = argus::detail::get_search_batch_width(
+                options.concurrency, options.evaluations);
             py::list storage;
             const auto workspaces = make_buffer<Workspace>(&storage, lanes);
             for (auto& workspace : workspaces) {

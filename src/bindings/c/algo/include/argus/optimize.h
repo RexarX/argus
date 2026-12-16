@@ -39,7 +39,11 @@ typedef struct Argus_Search_Options {
     size_t bin_count;
     Argus_Search_Dispatch dispatch;
     void* dispatch_user;
+    /// Maximum candidates per batch. Must be positive.
     size_t concurrency;
+    /// Native worker limit. Zero selects up to four available cores.
+    /// A custom dispatcher takes precedence.
+    size_t worker_count;
 } Argus_Search_Options;
 
 /// @brief Objective score and feasibility of a candidate.
@@ -50,6 +54,8 @@ typedef struct Argus_Candidate_Score {
 
 /// @brief Evaluates one candidate, or reports an error. Arguments expire on
 /// return.
+/// @details The callback and shared state must support concurrent calls when
+/// the search uses multiple workers.
 typedef Argus_Status (*Argus_Objective)(void* user, const float* params,
                                         size_t count,
                                         Argus_Candidate_Score* out);

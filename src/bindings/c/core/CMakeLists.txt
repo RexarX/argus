@@ -1,8 +1,8 @@
 set(ARGUS_C_CORE_HEADERS
     include/argus/allocator.h
-    include/argus/types.h
     include/argus/core.h
     include/argus/log.h
+    include/argus/types.h
     include/argus/version.h
 )
 

@@ -12,6 +12,7 @@
 #include "resource_files.hpp"
 
 #include <nostd/array.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/filesystem.hpp>
 #include <nostd/math.hpp>
 #include <nostd/mem/allocator.hpp>
@@ -425,6 +426,9 @@ template <typename F>
 auto save_config(nostd::String_View path, F root) noexcept -> Result<void> {
     const auto allocator = nostd::get_temporary_allocator();
     nostd::String filename;
+    defer {
+        nostd::destroy(&filename);
+    };
     auto error = resource_files::absolute_path(
         path, nostd::get_temporary_allocator(), &filename);
     if (error == Error::NONE) {
@@ -445,9 +449,11 @@ auto save_config(nostd::String_View path, F root) noexcept -> Result<void> {
                     document, YYJSON_WRITE_PRETTY | YYJSON_WRITE_NEWLINE_AT_END,
                     nullptr, &size, &write_error);
                 if (contents != nullptr) {
+                    defer {
+                        std::free(contents);
+                    };
                     error = resource_files::replace(
                         filename, nostd::create_string_view(contents, size));
-                    std::free(contents);
                 } else {
                     error = fail(
                         write_error.code == YYJSON_WRITE_ERROR_MEMORY_ALLOCATION
@@ -459,7 +465,6 @@ auto save_config(nostd::String_View path, F root) noexcept -> Result<void> {
             yyjson_mut_doc_free(document);
         }
     }
-    nostd::destroy(&filename);
     return {.error = error};
 }
 

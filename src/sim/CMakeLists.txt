@@ -1,46 +1,50 @@
+set(ARGUS_SIM_BACKEND_HEADERS)
+set(ARGUS_SIM_BACKEND_SOURCES)
+if(ARGUS_ENABLE_EMBREE_BACKEND)
+  list(APPEND ARGUS_SIM_BACKEND_HEADERS
+      include/argus/sim/embree/instance.hpp
+      include/argus/sim/embree/scene.hpp
+  )
+  list(APPEND ARGUS_SIM_BACKEND_SOURCES
+      src/embree/instance.cpp
+      src/embree/scene.cpp
+  )
+endif()
+
 set(ARGUS_SIM_HEADERS
+    ${ARGUS_SIM_BACKEND_HEADERS}
+    include/argus/sim/scene/manager.hpp
+    include/argus/sim/scene/scene.hpp
+    include/argus/sim/systems/entities.hpp
+    include/argus/sim/systems/scan.hpp
+    include/argus/sim/systems/trace.hpp
     include/argus/sim/backend.hpp
     include/argus/sim/component_pool.hpp
     include/argus/sim/entity.hpp
     include/argus/sim/entity_manager.hpp
     include/argus/sim/handle.hpp
-    include/argus/sim/slot_map.hpp
     include/argus/sim/instance.hpp
     include/argus/sim/scan.hpp
-    include/argus/sim/scene/manager.hpp
-    include/argus/sim/scene/scene.hpp
     include/argus/sim/sim.hpp
-    include/argus/sim/systems/entities.hpp
-    include/argus/sim/systems/scan.hpp
-    include/argus/sim/systems/trace.hpp
+    include/argus/sim/slot_map.hpp
     include/argus/sim/world.hpp
 )
 
 set(ARGUS_SIM_SOURCES
+    ${ARGUS_SIM_BACKEND_SOURCES}
+    src/scene/manager.cpp
+    src/scene/scene.cpp
+    src/systems/entities.cpp
+    src/systems/scan.cpp
+    src/systems/trace.cpp
     src/backend.cpp
     src/callback.cpp
     src/dispatch.hpp
     src/entity_manager.cpp
     src/instance.cpp
-    src/scene/manager.cpp
-    src/scene/scene.cpp
     src/scan.cpp
-    src/systems/entities.cpp
-    src/systems/scan.cpp
-    src/systems/trace.cpp
     src/world.cpp
 )
-
-if(ARGUS_ENABLE_EMBREE_BACKEND)
-  list(APPEND ARGUS_SIM_HEADERS
-      include/argus/sim/embree/instance.hpp
-      include/argus/sim/embree/scene.hpp
-  )
-  list(APPEND ARGUS_SIM_SOURCES
-      src/embree/instance.cpp
-      src/embree/scene.cpp
-  )
-endif()
 
 add_library(argus_sim STATIC ${ARGUS_SIM_HEADERS} ${ARGUS_SIM_SOURCES})
 add_library(argus::sim ALIAS argus_sim)

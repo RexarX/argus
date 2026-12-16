@@ -1,7 +1,7 @@
 set(ARGUS_CORE_HEADERS
-    include/argus/allocator.hpp
     include/argus/detail/nostd_types.hpp
     include/argus/utils/array.hpp
+    include/argus/allocator.hpp
     include/argus/compiler.h
     include/argus/core.hpp
     include/argus/error.hpp

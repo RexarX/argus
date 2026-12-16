@@ -12,6 +12,7 @@
 #include <argus/types.hpp>
 
 #include <nostd/array.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/types.hpp>
 
 #include <cstddef>
@@ -44,6 +45,13 @@ Argus_Status argus_sim_cast(const Argus_Scene* scene, const Argus_Lidar* lidars,
     nostd::Array<Float3x3> lidar_frames;
     nostd::Array<Float3x3> mirror_frames;
     nostd::Array<Hit> output;
+    defer {
+        destroy(&sensors);
+        nostd::destroy(&reflectors);
+        nostd::destroy(&lidar_frames);
+        nostd::destroy(&mirror_frames);
+        nostd::destroy(&output);
+    };
     result = copy_lidars(&sensors, lidars, lidar_count);
     if (result == ARGUS_OK)
         result = copy_from_c(&reflectors, mirrors, mirror_count);
@@ -64,10 +72,5 @@ Argus_Status argus_sim_cast(const Argus_Scene* scene, const Argus_Lidar* lidars,
         }
     }
     if (result == ARGUS_OK) copy_to_c(hits, output);
-    destroy(&sensors);
-    nostd::destroy(&reflectors);
-    nostd::destroy(&lidar_frames);
-    nostd::destroy(&mirror_frames);
-    nostd::destroy(&output);
     return result;
 }

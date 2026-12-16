@@ -78,7 +78,7 @@ struct Placement_Poses {
 /// @brief Application-defined feasibility rule, with an explicit error channel.
 /// @details Return the same result for a repeated candidate. The rule runs
 /// before tracing and may be called again when publishing the winner.
-/// With a search dispatcher, the rule and its user data must allow
+/// With parallel search, the rule and its user data must allow
 /// concurrent calls.
 using Placement_Constraint = Result<bool> (*)(const Placement_Poses& poses,
                                               void* user) noexcept;

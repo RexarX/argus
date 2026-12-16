@@ -5,6 +5,7 @@
 #include <argus/error.hpp>
 
 #include <nostd/checked.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/filesystem.hpp>
 #include <nostd/format.hpp>
 #include <nostd/mem/allocator.hpp>
@@ -128,6 +129,9 @@ Error rebase_asset(nostd::String_View directory, nostd::String_View path,
 
 Error replace(nostd::String_View path, nostd::String_View contents) noexcept {
     nostd::String temporary{.allocator = nostd::get_temporary_allocator()};
+    defer {
+        nostd::destroy(&temporary);
+    };
     usize capacity = 0;
     if (!nostd::try_add(&capacity, path.size, usize{32}) ||
         !nostd::try_reserve(&temporary, capacity)) {
@@ -166,7 +170,6 @@ Error replace(nostd::String_View path, nostd::String_View contents) noexcept {
         }
     }
 
-    nostd::destroy(&temporary);
     return status == nostd::File_Error::NONE
                ? Error::NONE
                : fail(Error::INVALID, "Could not replace the scene file!");

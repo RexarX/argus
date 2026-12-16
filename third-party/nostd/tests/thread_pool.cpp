@@ -36,7 +36,7 @@ void submit_burst(void *data) noexcept {
     auto *burst   = static_cast<Submit_Burst *>(data);
     bool accepted = true;
     for (usize index = 0; index < BURST_SIZE; index += 1) {
-        accepted = submit(burst->pool, burst->items[index].work) && accepted;
+        accepted = submit_untracked(burst->pool, burst->items[index].work) && accepted;
     }
     burst->accepted = accepted;
 }
@@ -66,7 +66,7 @@ void record_work_order(void *data) noexcept {
 void submit_ordered_items(void *data) noexcept {
     auto *order = static_cast<Work_Order *>(data);
     for (const auto &work : order->items) {
-        if (!submit(order->pool, work)) ::abort();
+        if (!submit_untracked(order->pool, work)) ::abort();
     }
 }
 
@@ -82,7 +82,7 @@ void test_local_work_order() {
     const Work root = {.proc = submit_ordered_items, .data = &order};
     for (usize round = 0; round < 12; round += 1) {
         order.count = 0;
-        if (!submit(&pool, root)) ::abort();
+        if (!submit_untracked(&pool, root)) ::abort();
         wait_for_idle(&pool);
         CHECK(order.count == ORDER_BATCH_SIZE);
         for (usize index = 0; index < ORDER_BATCH_SIZE; index += 1) {
@@ -115,15 +115,16 @@ void run_blocking_work(void *data) noexcept {
 }
 
 struct Work_Waiter {
-    Work_Handle *handle  = nullptr;
-    Semaphore *ready     = nullptr;
-    Work_Status observed = Work_Status::EMPTY;
+    const Thread_Pool *pool = nullptr;
+    Work_Handle handle;
+    Semaphore *ready         = nullptr;
+    Work_Status observed     = Work_Status::EMPTY;
 };
 
 void wait_for_work(void *data) noexcept {
     auto *waiter = static_cast<Work_Waiter *>(data);
     signal(waiter->ready);
-    waiter->observed = wait(waiter->handle);
+    waiter->observed = wait(*waiter->pool, waiter->handle);
 }
 
 void test_work_handles() {
@@ -132,45 +133,47 @@ void test_work_handles() {
     CHECK(get_worker_count(pool) == 1);
     CHECK(get_status(pool) == Thread_Pool_Status::IDLE);
     CHECK(is_idle(pool));
+    CHECK(get_work_status(pool, {}) == Work_Status::EMPTY);
 
     Blocking_Work blocker;
-    Work_Handle running;
     init(&blocker.entered);
     init(&blocker.release);
-    CHECK(get_work_status(&running) == Work_Status::EMPTY);
-    init(&running, {.proc = run_blocking_work, .data = &blocker});
-    CHECK(wait(&running) == Work_Status::READY);
-    if (!submit(&pool, &running)) ::abort();
+    const Work_Handle running = submit(&pool, {.proc = run_blocking_work, .data = &blocker});
+    if (!is_valid(pool, running)) ::abort();
     wait(&blocker.entered);
-    CHECK(get_work_status(&running) == Work_Status::RUNNING);
-    CHECK(!cancel(&running));
-    CHECK(!submit(&pool, &running));
+    CHECK(get_work_status(pool, running) == Work_Status::RUNNING);
+    CHECK(!cancel(pool, running));
 
     Work_Test work;
-    Work_Handle pending;
-    init(&pending, {.proc = count_work, .data = &work});
-    if (!submit(&pool, &pending)) ::abort();
-    CHECK(get_work_status(&pending) == Work_Status::QUEUED);
+    const Work_Handle pending = submit(&pool, {.proc = count_work, .data = &work});
+    if (!is_valid(pool, pending)) ::abort();
+    CHECK(get_work_status(pool, pending) == Work_Status::QUEUED);
     CHECK(get_pending_work_count(pool) == 2);
     CHECK(get_status(pool) == Thread_Pool_Status::RUNNING);
     CHECK(!is_idle(pool));
     const Monotonic_Time deadline = now_monotonic() + milliseconds(5);
-    CHECK(wait_until(&pending, deadline) == Work_Status::QUEUED);
+    CHECK(wait_until(pool, pending, deadline) == Work_Status::QUEUED);
     CHECK(now_monotonic() >= deadline);
-    CHECK(wait_for(&pending, milliseconds(0)) == Work_Status::QUEUED);
-    CHECK(cancel(&pending));
-    CHECK(get_work_status(&pending) == Work_Status::CANCEL_REQUESTED);
-    CHECK(!cancel(&pending));
+    CHECK(wait_for(pool, pending, milliseconds(0)) == Work_Status::QUEUED);
+    CHECK(cancel(pool, pending));
+    CHECK(get_work_status(pool, pending) == Work_Status::CANCEL_REQUESTED);
+    CHECK(!cancel(pool, pending));
 
     Work_Test copied;
-    if (!submit(&pool, Work{.proc = count_work, .data = &copied})) ::abort();
+    const Work descriptor{.proc = count_work, .data = &copied};
+    const Work_Handle first  = submit(&pool, descriptor);
+    const Work_Handle second = submit(&pool, descriptor);
+    CHECK(is_valid(pool, first));
+    CHECK(is_valid(pool, second));
+    CHECK(cancel(pool, first));
+    CHECK(get_work_status(pool, second) == Work_Status::QUEUED);
 
     Semaphore ready;
     init(&ready);
     Thread threads[2] = {};
     Work_Waiter waiters[2] = {
-        {.handle = &running, .ready = &ready},
-        {.handle = &running, .ready = &ready}
+        {.pool = &pool, .handle = running, .ready = &ready},
+        {.pool = &pool, .handle = running, .ready = &ready}
     };
     for (usize index = 0; index < 2; index += 1) {
         if (!init(&threads[index], wait_for_work, &waiters[index])) ::abort();
@@ -178,34 +181,32 @@ void test_work_handles() {
     wait(&ready);
     wait(&ready);
     signal(&blocker.release);
-    CHECK(wait(&pending) == Work_Status::CANCELED);
+    CHECK(wait(pool, pending) == Work_Status::CANCELED);
+    CHECK(wait(pool, first) == Work_Status::CANCELED);
+    CHECK(wait(pool, second) == Work_Status::COMPLETED);
     CHECK(work.hits == 0);
+    CHECK(copied.hits == 1);
     for (usize index = 0; index < 2; index += 1) {
         join(&threads[index]);
         CHECK(waiters[index].observed == Work_Status::COMPLETED);
     }
     CHECK(blocker.completed);
-    CHECK(!submit(&pool, &pending));
     destroy(&pool);
-    CHECK(copied.hits == 1);
-    CHECK(wait(&running) == Work_Status::COMPLETED);
-    destroy(&running);
-    destroy(&pending);
-    CHECK(get_work_status(&pending) == Work_Status::EMPTY);
+    CHECK(get_work_status(pool, running) == Work_Status::EMPTY);
 
-    // A work wait can finish while unrelated work is still running.
+    // Reinitializing the pool also leaves its old handles invalid.
     blocker.completed = false;
     const Work unrelated = {.proc = run_blocking_work, .data = &blocker};
-    if (!init(&pool, 2) || !submit(&pool, unrelated)) ::abort();
+    if (!init(&pool, 2) || !submit_untracked(&pool, unrelated)) ::abort();
+    CHECK(!is_valid(pool, pending));
+    CHECK(wait(pool, pending) == Work_Status::EMPTY);
     wait(&blocker.entered);
-    init(&pending, {.proc = count_work, .data = &work});
-    if (!submit(&pool, &pending)) ::abort();
-    CHECK(wait_for(&pending, seconds(2)) == Work_Status::COMPLETED);
+    const Work_Handle next = submit(&pool, {.proc = count_work, .data = &work});
+    CHECK(wait_for(pool, next, seconds(2)) == Work_Status::COMPLETED);
     CHECK(work.hits == 1);
     CHECK(!blocker.completed);
     signal(&blocker.release);
     destroy(&pool);
-    destroy(&pending);
     destroy(&ready);
     destroy(&blocker.release);
     destroy(&blocker.entered);
@@ -213,26 +214,29 @@ void test_work_handles() {
 
 struct Stop_Test {
     Thread_Pool *pool         = nullptr;
-    Work_Handle *queued       = nullptr;
+    Work local;
     Semaphore entered;
-    Semaphore release;
-    bool observed_stop        = false;
+    bool queued_canceled      = false;
     bool rejected_work        = false;
     Thread_Pool_Status status = Thread_Pool_Status::IDLE;
 };
 
 void run_until_stopped(void *data) noexcept {
     auto *test = static_cast<Stop_Test *>(data);
-    if (!submit(test->pool, test->queued)) ::abort();
+    const Work_Handle queued = submit(test->pool, test->local);
+    if (!is_valid(*test->pool, queued)) ::abort();
     signal(&test->entered);
-    wait(&test->release);
-    test->status        = get_status(*test->pool);
-    test->observed_stop = is_stop_requested(*test->pool);
-    test->rejected_work  = !submit(test->pool, test->queued->work);
-}
-
-void stop_test_pool(void *data) noexcept {
-    stop(static_cast<Thread_Pool *>(data));
+    const Monotonic_Time deadline = now_monotonic() + seconds(2);
+    while (now_monotonic() < deadline) {
+        if (get_work_status(*test->pool, queued) == Work_Status::CANCELED) {
+            test->queued_canceled = true;
+            break;
+        }
+        yield_thread();
+    }
+    test->status = get_status(*test->pool);
+    const Work_Handle rejected = submit(test->pool, Work{.proc = [](void *) noexcept {}});
+    test->rejected_work = !is_valid(*test->pool, rejected);
 }
 
 void test_stop() {
@@ -241,35 +245,23 @@ void test_stop() {
     if (!init(&pool, 1)) ::abort();
     Work_Test local;
     Work_Test external;
-    Work_Handle queued;
-    Work_Handle running;
-    init(&queued, {.proc = count_work, .data = &local});
-    Stop_Test test{.pool = &pool, .queued = &queued, .entered = {}, .release = {}};
+    Stop_Test test{.pool = &pool, .local = {.proc = count_work, .data = &local}, .entered = {}};
     init(&test.entered);
-    init(&test.release);
-    init(&running, {.proc = run_until_stopped, .data = &test});
-    if (!submit(&pool, &running)) ::abort();
+    const Work_Handle running = submit(&pool, {.proc = run_until_stopped, .data = &test});
+    if (!is_valid(pool, running)) ::abort();
     wait(&test.entered);
     const Work outside{.proc = count_work, .data = &external};
-    if (!submit(&pool, outside)) ::abort();
-    Thread stopper;
-    if (!init(&stopper, stop_test_pool, &pool)) ::abort();
-    CHECK(wait_for(&queued, seconds(2)) == Work_Status::CANCELED);
-    CHECK(get_work_status(&running) == Work_Status::RUNNING);
-    signal(&test.release);
-    join(&stopper);
-    CHECK(test.observed_stop);
+    if (!submit_untracked(&pool, outside)) ::abort();
+    stop(&pool);
+    CHECK(test.queued_canceled);
     CHECK(test.status == Thread_Pool_Status::STOPPING);
     CHECK(test.rejected_work);
-    CHECK(wait(&running) == Work_Status::COMPLETED);
+    CHECK(wait(pool, running) == Work_Status::EMPTY);
     CHECK(local.hits == 0);
     CHECK(external.hits == 0);
     CHECK(get_worker_count(pool) == 0);
     CHECK(get_status(pool) == Thread_Pool_Status::IDLE);
     CHECK(is_idle(pool));
-    destroy(&queued);
-    destroy(&running);
-    destroy(&test.release);
     destroy(&test.entered);
 }
 
@@ -282,7 +274,7 @@ void run_stolen_work(void *data) noexcept {
 void submit_work_to_steal(void *data) noexcept {
     auto *test     = static_cast<Steal_Test *>(data);
     test->owner    = get_thread_id();
-    test->accepted = submit(test->pool, test->child);
+    test->accepted = submit_untracked(test->pool, test->child);
     if (test->accepted) wait(&test->done);
 }
 
@@ -310,10 +302,10 @@ void test_thread_pool() {
 
     // One worker forces the local ring to overflow before it can drain.
     if (!init(&pool, 1)) ::abort();
-    CHECK(submit(&pool, roots[0]));
+    CHECK(submit_untracked(&pool, roots[0]));
     destroy(&pool);
     CHECK(bursts[0].accepted);
-    CHECK(pool.state == nullptr);
+    CHECK(pool._state == nullptr);
     for (const auto &work : items[0]) {
         CHECK(work.hits == 1);
     }
@@ -325,7 +317,7 @@ void test_thread_pool() {
     };
     const Work to_steal = {.proc = submit_work_to_steal, .data = &steal_test};
     init(&steal_test.done);
-    CHECK(submit(&pool, to_steal));
+    CHECK(submit_untracked(&pool, to_steal));
     wait_for_idle(&pool);
     CHECK(steal_test.accepted);
     CHECK(steal_test.thief != 0 && steal_test.thief != steal_test.owner);
@@ -335,7 +327,7 @@ void test_thread_pool() {
         work.hits = 0;
     }
     for (usize index = 0; index < 2; index += 1) {
-        CHECK(submit(&pool, roots[index]));
+        CHECK(submit_untracked(&pool, roots[index]));
         if (!init(&producers[index], submit_burst, &bursts[2 + index])) ::abort();
     }
     for (auto &producer : producers) {

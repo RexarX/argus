@@ -55,19 +55,31 @@ struct Thread_Pool_State {
     Semaphore available;
     Mutex inbox_mutex;
     Queue<Work> inbox;
+    Work_Handle_State *handles        = nullptr;
+    u64 generation                    = 0;
     u32 worker_count                  = 0;
     bool inbox_ready                  = false;
+};
+
+struct Work_Handle_State {
+    Work work;
+    Thread_Pool_State *pool = nullptr;
+    Work_Handle_State *next = nullptr;
+    Mutex mutex;
+    Condition_Variable condition;
+    Work_Status status      = Work_Status::EMPTY;
 };
 
 namespace {
 
 thread_local Pool_Worker *g_worker = nullptr;
+alignas(8) u64 g_next_pool_generation = 1;
 
 // Store the status and count together so the last completion cannot overwrite STOPPING.
-constexpr u64 POOL_STATUS_MASK    = 3;
+constexpr u64 POOL_STATUS_MASK   = 3;
 constexpr u64 POOL_PENDING_SHIFT = 2;
 static_assert(static_cast<u64>(Thread_Pool_Status::STOPPING) == POOL_STATUS_MASK,
-              "Stopping must set both status bits");
+              "Stopping must set both status bits!");
 
 [[nodiscard]] constexpr u64 pack_pool_status(Thread_Pool_Status status, u64 pending) noexcept {
     return (pending << POOL_PENDING_SHIFT) | static_cast<u64>(status);
@@ -96,7 +108,7 @@ static_assert(static_cast<u64>(Thread_Pool_Status::STOPPING) == POOL_STATUS_MASK
 
 [[nodiscard]] Work pop_work(Work_Deque *deque) noexcept {
     lock(&deque->mutex);
-    Work work{};
+    Work work;
     if (deque->top != deque->bottom) {
         deque->bottom -= 1;
         work = deque->slots[deque->bottom & (WORK_DEQUE_CAPACITY - 1)];
@@ -107,7 +119,7 @@ static_assert(static_cast<u64>(Thread_Pool_Status::STOPPING) == POOL_STATUS_MASK
 
 [[nodiscard]] Work steal_work(Work_Deque *deque) noexcept {
     lock(&deque->mutex);
-    Work work{};
+    Work work;
     if (deque->top != deque->bottom) {
         work = deque->slots[deque->top & (WORK_DEQUE_CAPACITY - 1)];
         deque->top += 1;
@@ -193,34 +205,39 @@ void finish_work(Thread_Pool_State *state) noexcept {
 }
 
 // The caller holds the handle mutex.
-void complete_work_handle(Work_Handle *handle, Work_Status status) noexcept {
-    handle->pool   = nullptr;
-    handle->status = status;
-    wake_all(&handle->condition);
+void complete_work_handle(Work_Handle_State *state, Work_Status status) noexcept {
+    state->status = status;
+    wake_all(&state->condition);
+}
+
+void free_work_handle(Work_Handle_State *state) noexcept {
+    destroy(&state->condition);
+    destroy(&state->mutex);
+    free(HEAP_ALLOCATOR, state);
 }
 
 void run_work_handle(void *data) noexcept {
-    auto *handle = static_cast<Work_Handle *>(data);
-    lock(&handle->mutex);
-    NOSTD_ASSERT(handle->status == Work_Status::QUEUED || handle->status == Work_Status::CANCEL_REQUESTED);
-    const bool run = handle->status == Work_Status::QUEUED && !is_stopping(handle->pool);
+    auto *state = static_cast<Work_Handle_State *>(data);
+    lock(&state->mutex);
+    NOSTD_ASSERT(state->status == Work_Status::QUEUED || state->status == Work_Status::CANCEL_REQUESTED);
+    const bool run = state->status == Work_Status::QUEUED && !is_stopping(state->pool);
     if (run) {
-        handle->status = Work_Status::RUNNING;
-        unlock(&handle->mutex);
-        handle->work.proc(handle->work.data);
-        lock(&handle->mutex);
+        state->status = Work_Status::RUNNING;
+        unlock(&state->mutex);
+        state->work.proc(state->work.data);
+        lock(&state->mutex);
     }
 
-    complete_work_handle(handle, run ? Work_Status::COMPLETED : Work_Status::CANCELED);
-    unlock(&handle->mutex);
+    complete_work_handle(state, run ? Work_Status::COMPLETED : Work_Status::CANCELED);
+    unlock(&state->mutex);
 }
 
 void discard_work(Thread_Pool_State *state, Work work) noexcept {
     if (work.proc == run_work_handle) {
-        auto *handle = static_cast<Work_Handle *>(work.data);
-        lock(&handle->mutex);
-        complete_work_handle(handle, Work_Status::CANCELED);
-        unlock(&handle->mutex);
+        auto *completion = static_cast<Work_Handle_State *>(work.data);
+        lock(&completion->mutex);
+        complete_work_handle(completion, Work_Status::CANCELED);
+        unlock(&completion->mutex);
     }
     finish_work(state);
 }
@@ -274,6 +291,11 @@ void stop_workers(Thread_Pool_State *state, u32 started) noexcept {
     for (u32 index = 0; index < started; index += 1) {
         join(&state->workers[index].thread);
     }
+    for (auto *handle = state->handles; handle != nullptr;) {
+        auto *next = handle->next;
+        free_work_handle(handle);
+        handle = next;
+    }
     for (u32 index = 0; index < state->worker_count; index += 1) {
         destroy(&state->workers[index].deque.mutex);
     }
@@ -289,9 +311,15 @@ void stop_workers(Thread_Pool_State *state, u32 started) noexcept {
 } // namespace
 
 bool init(Thread_Pool *pool, u32 worker_count) noexcept {
-    NOSTD_ASSERT(pool != nullptr && pool->state == nullptr);
+    NOSTD_ASSERT(pool != nullptr && pool->_state == nullptr);
     NOSTD_ASSERT(worker_count != 0 && worker_count < static_cast<u32>(S32_MAX));
     if (worker_count == 0 || worker_count >= static_cast<u32>(S32_MAX)) return false;
+
+    u64 generation = atomic_load(&g_next_pool_generation, Memory_Order::RELAXED);
+    do {
+        if (generation == U64_MAX) return false;
+    } while (!atomic_compare_exchange_weak(&g_next_pool_generation, &generation, generation + 1,
+            Memory_Order::RELAXED, Memory_Order::RELAXED));
 
     auto *state = static_cast<Thread_Pool_State *>(
             allocate(HEAP_ALLOCATOR, sizeof(Thread_Pool_State), THREAD_POOL_CACHE_LINE));
@@ -305,6 +333,7 @@ bool init(Thread_Pool *pool, u32 worker_count) noexcept {
     }
 
     state->worker_count       = worker_count;
+    state->generation         = generation;
     state->status_and_pending = pack_pool_status(Thread_Pool_Status::IDLE, 0);
     state->inbox.allocator    = HEAP_ALLOCATOR;
     init(&state->available);
@@ -324,29 +353,30 @@ bool init(Thread_Pool *pool, u32 worker_count) noexcept {
             return false;
         }
     }
-    pool->state = state;
+    pool->_state = state;
     return true;
 }
 
 void destroy(Thread_Pool *pool) noexcept {
-    NOSTD_ASSERT(pool != nullptr && pool->state != nullptr);
-
+    NOSTD_ASSERT(pool != nullptr && pool->_state != nullptr);
     wait_for_idle(pool);
     stop(pool);
 }
 
 void stop(Thread_Pool *pool) noexcept {
-    NOSTD_ASSERT(pool != nullptr && pool->state != nullptr);
-    NOSTD_ASSERT(g_worker == nullptr || g_worker->pool != pool->state);
-    stop_workers(pool->state, pool->state->worker_count);
-    pool->state = nullptr;
+    NOSTD_ASSERT(pool != nullptr && pool->_state != nullptr);
+    NOSTD_ASSERT(g_worker == nullptr || g_worker->pool != pool->_state);
+
+    stop_workers(pool->_state, pool->_state->worker_count);
+    pool->_state = nullptr;
 }
 
-bool submit(Thread_Pool *pool, Work work) noexcept {
-    NOSTD_ASSERT(pool != nullptr && pool->state != nullptr);
+bool submit_untracked(Thread_Pool *pool, Work work) noexcept {
+    NOSTD_ASSERT(pool != nullptr && pool->_state != nullptr);
     NOSTD_ASSERT(work.proc != nullptr);
     if (work.proc == nullptr) return false;
-    auto *state = pool->state;
+
+    auto *state = pool->_state;
     // Reserve room in the semaphore for one shutdown wake per worker.
     const u64 limit = static_cast<u64>(S32_MAX) - state->worker_count;
     u64 previous    = atomic_load(&state->status_and_pending, Memory_Order::RELAXED);
@@ -369,8 +399,8 @@ bool submit(Thread_Pool *pool, Work work) noexcept {
 }
 
 void wait_for_idle(Thread_Pool *pool) noexcept {
-    NOSTD_ASSERT(pool != nullptr && pool->state != nullptr);
-    auto *state = pool->state;
+    NOSTD_ASSERT(pool != nullptr && pool->_state != nullptr);
+    auto *state = pool->_state;
     NOSTD_ASSERT(g_worker == nullptr || g_worker->pool != state);
 
     lock(&state->idle_mutex);
@@ -385,119 +415,114 @@ bool is_idle(const Thread_Pool &pool) noexcept {
 }
 
 Thread_Pool_Status get_status(const Thread_Pool &pool) noexcept {
-    if (pool.state == nullptr) return Thread_Pool_Status::IDLE;
-    return unpack_pool_status(atomic_load(&pool.state->status_and_pending, Memory_Order::ACQUIRE));
+    if (pool._state == nullptr) return Thread_Pool_Status::IDLE;
+    return unpack_pool_status(atomic_load(&pool._state->status_and_pending, Memory_Order::ACQUIRE));
 }
 
 bool is_stop_requested(const Thread_Pool &pool) noexcept {
     const auto status = get_status(pool);
-    return pool.state == nullptr || status == Thread_Pool_Status::STOPPING;
+    return pool._state == nullptr || status == Thread_Pool_Status::STOPPING;
 }
 
 u32 get_worker_count(const Thread_Pool &pool) noexcept {
-    return pool.state == nullptr ? 0 : pool.state->worker_count;
+    return pool._state == nullptr ? 0 : pool._state->worker_count;
 }
 
 u64 get_pending_work_count(const Thread_Pool &pool) noexcept {
-    if (pool.state == nullptr) return 0;
-    return atomic_load(&pool.state->status_and_pending, Memory_Order::ACQUIRE) >> POOL_PENDING_SHIFT;
+    if (pool._state == nullptr) return 0;
+    return atomic_load(&pool._state->status_and_pending, Memory_Order::ACQUIRE) >> POOL_PENDING_SHIFT;
 }
 
-void init(Work_Handle *handle, Work work) noexcept {
-    NOSTD_ASSERT(handle != nullptr && handle->status == Work_Status::EMPTY);
+Work_Handle submit(Thread_Pool *pool, Work work) noexcept {
+    NOSTD_ASSERT(pool != nullptr && pool->_state != nullptr);
     NOSTD_ASSERT(work.proc != nullptr);
+    auto *state = pool->_state;
+    if (work.proc == nullptr || is_stopping(state)) return {};
 
-    init(&handle->mutex);
-    init(&handle->condition);
-    handle->work   = work;
-    handle->status = Work_Status::READY;
+    auto *completion = allocate_array<Work_Handle_State>(HEAP_ALLOCATOR, 1);
+    if (completion == nullptr) [[unlikely]] {
+        return {};
+    }
+    init(&completion->mutex);
+    init(&completion->condition);
+    completion->work   = work;
+    completion->pool   = state;
+    completion->status = Work_Status::QUEUED;
+
+    if (!submit_untracked(pool, {.proc = run_work_handle, .data = completion})) [[unlikely]] {
+        free_work_handle(completion);
+        return {};
+    }
+    lock(&state->inbox_mutex);
+    completion->next = state->handles;
+    state->handles   = completion;
+    unlock(&state->inbox_mutex);
+    return {._state = completion, ._pool_generation = state->generation};
 }
 
-void destroy(Work_Handle *handle) noexcept {
-    NOSTD_ASSERT(handle != nullptr && handle->mutex.initialized);
-    if (is_in_flight(get_work_status(handle))) [[unlikely]] {
-        NOSTD_ASSERT(false, "Cannot destroy an active work handle!");
-        return;
-    }
-
-    destroy(&handle->condition);
-    destroy(&handle->mutex);
-    *handle = {};
+bool is_valid(const Thread_Pool &pool, Work_Handle handle) noexcept {
+    return pool._state != nullptr && handle._pool_generation == pool._state->generation && handle._state != nullptr;
 }
 
-bool submit(Thread_Pool *pool, Work_Handle *handle) noexcept {
-    NOSTD_ASSERT(pool != nullptr && pool->state != nullptr);
-    NOSTD_ASSERT(handle != nullptr && handle->mutex.initialized);
+bool cancel(const Thread_Pool &pool, Work_Handle handle) noexcept {
+    if (!is_valid(pool, handle)) return false;
 
-    lock(&handle->mutex);
-    if (handle->status != Work_Status::READY) {
-        unlock(&handle->mutex);
-        return false;
-    }
-    const bool submitted = submit(pool, Work{.proc = run_work_handle, .data = handle});
-    if (submitted) {
-        handle->pool   = pool->state;
-        handle->status = Work_Status::QUEUED;
-    }
-    unlock(&handle->mutex);
-    return submitted;
-}
-
-bool cancel(Work_Handle *handle) noexcept {
-    NOSTD_ASSERT(handle != nullptr && handle->mutex.initialized);
-
-    lock(&handle->mutex);
-    const bool queued = handle->status == Work_Status::QUEUED;
-    if (queued) handle->status = Work_Status::CANCEL_REQUESTED;
-    unlock(&handle->mutex);
+    auto *state = handle._state;
+    lock(&state->mutex);
+    const bool queued = state->status == Work_Status::QUEUED;
+    if (queued) state->status = Work_Status::CANCEL_REQUESTED;
+    unlock(&state->mutex);
     return queued;
 }
 
-Work_Status wait(Work_Handle *handle) noexcept {
-    NOSTD_ASSERT(handle != nullptr && handle->mutex.initialized);
+Work_Status wait(const Thread_Pool &pool, Work_Handle handle) noexcept {
+    if (!is_valid(pool, handle)) return Work_Status::EMPTY;
 
-    lock(&handle->mutex);
-    if (g_worker != nullptr && g_worker->pool == handle->pool) [[unlikely]] {
-        NOSTD_ASSERT(false, "Cannot wait on work from its own pool!");
-    } else {
-        while (is_in_flight(handle->status)) {
-            wait(&handle->condition, &handle->mutex);
+    auto *state = handle._state;
+    lock(&state->mutex);
+    while (is_in_flight(state->status)) {
+        if (g_worker != nullptr && g_worker->pool == pool._state) [[unlikely]] {
+            NOSTD_ASSERT(false, "Cannot wait on work from its own pool!");
+            break;
         }
+        wait(&state->condition, &state->mutex);
     }
-    const Work_Status status = handle->status;
-    unlock(&handle->mutex);
+    const Work_Status status = state->status;
+    unlock(&state->mutex);
     return status;
 }
 
-Work_Status wait_for(Work_Handle *handle, Duration duration) noexcept {
+Work_Status wait_for(const Thread_Pool &pool, Work_Handle handle, Duration duration) noexcept {
     const Monotonic_Time now = now_monotonic();
-    if (duration.nanoseconds <= 0) return wait_until(handle, now);
-    if (now.nanoseconds > S64_MAX - duration.nanoseconds) return wait_until(handle, {S64_MAX});
-    return wait_until(handle, now + duration);
+    if (duration.nanoseconds <= 0) return wait_until(pool, handle, now);
+    if (now.nanoseconds > S64_MAX - duration.nanoseconds) return wait_until(pool, handle, {.nanoseconds = S64_MAX});
+    return wait_until(pool, handle, now + duration);
 }
 
-Work_Status wait_until(Work_Handle *handle, Monotonic_Time deadline) noexcept {
-    NOSTD_ASSERT(handle != nullptr && handle->mutex.initialized);
+Work_Status wait_until(const Thread_Pool &pool, Work_Handle handle, Monotonic_Time deadline) noexcept {
+    if (!is_valid(pool, handle)) return Work_Status::EMPTY;
+    auto *state = handle._state;
 
-    lock(&handle->mutex);
-    if (g_worker != nullptr && g_worker->pool == handle->pool) [[unlikely]] {
-        NOSTD_ASSERT(false, "Cannot wait on work from its own pool!");
-    } else {
-        while (is_in_flight(handle->status) && wait_until(&handle->condition, &handle->mutex, deadline)) {
+    lock(&state->mutex);
+    while (is_in_flight(state->status)) {
+        if (g_worker != nullptr && g_worker->pool == pool._state) [[unlikely]] {
+            NOSTD_ASSERT(false, "Cannot wait on work from its own pool!");
+            break;
         }
+        if (!wait_until(&state->condition, &state->mutex, deadline)) break;
     }
-    const Work_Status status = handle->status;
-    unlock(&handle->mutex);
+    const Work_Status status = state->status;
+    unlock(&state->mutex);
     return status;
 }
 
-Work_Status get_work_status(Work_Handle *handle) noexcept {
-    NOSTD_ASSERT(handle != nullptr);
-    if (!handle->mutex.initialized) return Work_Status::EMPTY;
+Work_Status get_work_status(const Thread_Pool &pool, Work_Handle handle) noexcept {
+    if (!is_valid(pool, handle)) return Work_Status::EMPTY;
+    auto *state = handle._state;
 
-    lock(&handle->mutex);
-    const Work_Status status = handle->status;
-    unlock(&handle->mutex);
+    lock(&state->mutex);
+    const Work_Status status = state->status;
+    unlock(&state->mutex);
     return status;
 }
 

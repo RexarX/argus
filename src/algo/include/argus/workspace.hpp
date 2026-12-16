@@ -30,10 +30,11 @@ struct Problem {
     u8 max_bounces = 0;
 };
 
-/// @brief Per-thread scratch for one objective evaluation.
+/// @brief Scratch for one candidate slot in an objective batch.
 /// @details The caller owns every span. Parallel evaluation uses one
-/// `Workspace` per thread, each with its own lidar, mirror, hit, and scratch
-/// storage. Pattern spans inside the lidars may alias a shared buffer.
+/// `Workspace` per candidate slot, each with its own lidar, mirror, hit, and
+/// scratch storage. A slot may be used on different threads across batches.
+/// Pattern spans inside the lidars may alias a shared read-only buffer.
 /// `user` is untouched by the optimizer. `scratch` must be `scratch_words`
 /// long for `combine_union`.
 struct Workspace {

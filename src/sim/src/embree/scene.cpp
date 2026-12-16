@@ -10,6 +10,7 @@
 #include <embree4/rtcore.h>
 
 #include <nostd/assert.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/mem/allocator.hpp>
 #include <nostd/slice.hpp>
 #include <nostd/types.hpp>
@@ -19,11 +20,6 @@ namespace argus::sim::embree {
 extern const Backend_VTable TABLE;
 
 namespace {
-
-void release_geometry(RTCGeometry geometry, RTCScene rtc_scene) noexcept {
-    if (geometry != nullptr) rtcReleaseGeometry(geometry);
-    if (rtc_scene != nullptr) rtcReleaseScene(rtc_scene);
-}
 
 [[nodiscard]] bool indices_fit(const Mesh_View& mesh) noexcept {
     const usize vertices = mesh.vertices.size;
@@ -50,16 +46,21 @@ auto commit(RTCDeviceTy* rtc, const Mesh_View& mesh) noexcept
     if (rtc_scene == nullptr) [[unlikely]] {
         return {.error = fail(Error::OUT_OF_MEMORY, "rtcNewScene failed!")};
     }
+    defer {
+        if (rtc_scene != nullptr) rtcReleaseScene(rtc_scene);
+    };
     rtcSetSceneBuildQuality(rtc_scene, RTC_BUILD_QUALITY_HIGH);
 
     const usize triangles = mesh.triangles.size;
     if (triangles > 0) [[likely]] {
         RTCGeometry geometry = rtcNewGeometry(rtc, RTC_GEOMETRY_TYPE_TRIANGLE);
         if (geometry == nullptr) [[unlikely]] {
-            release_geometry(nullptr, rtc_scene);
             return {.error =
                         fail(Error::OUT_OF_MEMORY, "rtcNewGeometry failed!")};
         }
+        defer {
+            if (geometry != nullptr) rtcReleaseGeometry(geometry);
+        };
         rtcSetGeometryBuildQuality(geometry, RTC_BUILD_QUALITY_HIGH);
 
         const usize vertices = mesh.vertices.size;
@@ -70,7 +71,6 @@ auto commit(RTCDeviceTy* rtc, const Mesh_View& mesh) noexcept
             geometry, RTC_BUFFER_TYPE_INDEX, 0, RTC_FORMAT_UINT3,
             3 * sizeof(u32), triangles));
         if (vertex_dst == nullptr || index_dst == nullptr) [[unlikely]] {
-            release_geometry(geometry, rtc_scene);
             return {.error = fail(Error::OUT_OF_MEMORY,
                                   "rtcSetNewGeometryBuffer failed!")};
         }
@@ -93,24 +93,24 @@ auto commit(RTCDeviceTy* rtc, const Mesh_View& mesh) noexcept
 
         rtcCommitGeometry(geometry);
         if (rtcGetDeviceError(rtc) != RTC_ERROR_NONE) [[unlikely]] {
-            release_geometry(geometry, rtc_scene);
             return {.error = fail(Error::INVALID, "rtcCommitGeometry failed!")};
         }
 
         rtcAttachGeometry(rtc_scene, geometry);
         rtcReleaseGeometry(geometry);
+        geometry = nullptr;
         if (rtcGetDeviceError(rtc) != RTC_ERROR_NONE) [[unlikely]] {
-            release_geometry(nullptr, rtc_scene);
             return {.error = fail(Error::INVALID, "rtcAttachGeometry failed!")};
         }
     }
 
     rtcCommitScene(rtc_scene);
     if (rtcGetDeviceError(rtc) != RTC_ERROR_NONE) [[unlikely]] {
-        release_geometry(nullptr, rtc_scene);
         return {.error = fail(Error::INVALID, "rtcCommitScene failed!")};
     }
-    return {.value = rtc_scene};
+    const RTCScene result = rtc_scene;
+    rtc_scene             = nullptr;
+    return {.value = result};
 }
 
 }

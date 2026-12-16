@@ -37,7 +37,7 @@ struct Scene_Search {
     usize population           = 16;
     f32 mutation               = 0.8f;
     f32 crossover              = 0.9f;
-    usize batch_size           = 1;
+    usize batch_size           = 4;
     usize worker_count         = 0;
 };
 

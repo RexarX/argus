@@ -18,6 +18,16 @@ bin/examples/debug-windows-x64/scene_example.exe scenes/bistro_interior.json
 bin/examples/debug-windows-x64/scene_example.exe scenes/bistro_exterior.json
 ```
 
-The scene example scans each authored layout, moves its LiDAR by 0.1 m along +X, and scans it again. The scene JSON also stores the placement bounds and search settings for callers of the scene placement API.
+The scene example scans each authored layout, moves its LiDAR by 0.1 m along +X, and scans it again. Pass `--optimize` after the scene path to search the authored placement bounds for a layout that maximizes ray hits before scanning. This mode requires the algorithm module.
+
+Set the worker limit and batch size independently in the scene JSON. For example, two workers can evaluate a batch of eight candidates.
+
+```json
+"optimizer": { "method": "hybrid", "worker_count": 2, "batch_size": 8 }
+```
+
+```powershell
+bin/examples/debug-windows-x64/scene_example.exe scenes/bistro_interior.json --optimize
+```
 
 See the [Bistro benchmark](../benchmarks/bistro/README.md) for the comparison across LiDAR profiles and search methods.

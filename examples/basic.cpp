@@ -17,6 +17,7 @@
 #include <argus/workspace.hpp>
 
 #include <nostd/array.hpp>
+#include <nostd/defer.hpp>
 #include <nostd/math.hpp>
 #include <nostd/print.hpp>
 #include <nostd/slice.hpp>
@@ -293,6 +294,9 @@ int main(int argc, const char* argv[]) {
     if (!argus::is_success(instance)) {
         return report_error("instance", instance.error);
     }
+    defer {
+        sim::destroy(instance.value);
+    };
 
     nostd::Static_Array<argus::Float3, 16> vertices;
     nostd::Static_Array<argus::Uint3, 24> triangles;
@@ -305,22 +309,24 @@ int main(int argc, const char* argv[]) {
                                    .triangles = triangles};
     const auto scene            = sim::create_scene(instance.value, mesh);
     if (!argus::is_success(scene)) {
-        sim::destroy(instance.value);
         return report_error("scene", scene.error);
     }
+    defer {
+        sim::destroy(scene.value);
+    };
 
     auto pattern = argus::create_pattern_with();
     argus::Surface surface;
     const auto allocator          = argus::get_default_allocator();
     nostd::Array<argus::Hit> hits = {.allocator = allocator};
     nostd::Array<u64> scratch     = {.allocator = allocator};
+    defer {
+        nostd::destroy(&scratch);
+        nostd::destroy(&hits);
+        argus::destroy(&surface);
+        argus::destroy(&pattern);
+    };
     const s32 status = evaluate_scene(scene.value, mesh, &pattern, &surface,
                                       &hits, &scratch, mode);
-    nostd::destroy(&scratch);
-    nostd::destroy(&hits);
-    argus::destroy(&surface);
-    argus::destroy(&pattern);
-    sim::destroy(scene.value);
-    sim::destroy(instance.value);
     return status;
 }
