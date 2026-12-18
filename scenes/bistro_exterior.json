@@ -3,6 +3,9 @@
   "environment": "bistro/BistroExterior.fbx",
   "check_collisions": true,
   "environment_solid": false,
+  "coverage": {
+    "voxel": 0.5
+  },
   "optimizer": {
     "method": "hybrid",
     "seed": 0,

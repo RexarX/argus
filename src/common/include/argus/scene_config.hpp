@@ -41,6 +41,15 @@ struct Scene_Search {
     usize worker_count         = 0;
 };
 
+/// @brief Surface coverage grid for scene scoring.
+/// @details `dims` is the voxel count on each axis. All-zero dimensions request
+/// automatic sizing from the environment bounds. The grid is centered on those
+/// bounds. Explicit dimensions must leave one voxel of padding on every side.
+struct Scene_Coverage {
+    f32 voxel = 0.5F;
+    Uint3 dims;
+};
+
 /// @brief Owned device config. Kind selects the active record.
 struct Scene_Device_Config {
     Scene_Device_Kind kind = Scene_Device_Kind::LIDAR;
@@ -100,6 +109,7 @@ struct Scene_Config {
     nostd::String environment;
     nostd::Array<Scene_Device> devices;
     Scene_Search search;
+    Scene_Coverage coverage;
     bool check_collisions  = true;
     bool environment_solid = false;
     nostd::Allocator allocator;

@@ -37,12 +37,15 @@ yyjson_mut_val* transfer_unsigned(Codec* codec, yyjson_val* node,
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, u8* value) noexcept {
     return transfer_unsigned(codec, node, value);
 }
+
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, u16* value) noexcept {
     return transfer_unsigned(codec, node, value);
 }
+
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, u32* value) noexcept {
     return transfer_unsigned(codec, node, value);
 }
+
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, u64* value) noexcept {
     return transfer_unsigned(codec, node, value);
 }
@@ -67,12 +70,15 @@ yyjson_mut_val* transfer_signed(Codec* codec, yyjson_val* node,
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, s8* value) noexcept {
     return transfer_signed(codec, node, value);
 }
+
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, s16* value) noexcept {
     return transfer_signed(codec, node, value);
 }
+
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, s32* value) noexcept {
     return transfer_signed(codec, node, value);
 }
+
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, s64* value) noexcept {
     return transfer_signed(codec, node, value);
 }
@@ -135,9 +141,19 @@ yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
 }
 
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
+                         Uint3* value) noexcept {
+    u32 components[] = {value->x, value->y, value->z};
+    auto* output = sequence(codec, node, nostd::create_slice(components, 3));
+    if (codec->output == nullptr) {
+        *value = {.x = components[0], .y = components[1], .z = components[2]};
+    }
+    return output;
+}
+
+yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
                          Orientation* value) noexcept {
-    Float3 angles{.x = value->yaw, .y = value->pitch, .z = value->roll};
-    auto* output = transfer(codec, node, &angles);
+    Float3 angles = {.x = value->yaw, .y = value->pitch, .z = value->roll};
+    auto* output  = transfer(codec, node, &angles);
     if (codec->output == nullptr) {
         *value = {.yaw = angles.x, .pitch = angles.y, .roll = angles.z};
     }
@@ -169,7 +185,7 @@ auto read_document(nostd::String_View path) noexcept -> Result<yyjson_doc*> {
                               path)};
     }
 
-    yyjson_read_err error{};
+    yyjson_read_err error = {};
     auto* document = yyjson_read_opts(const_cast<char*>(file.data), file.size,
                                       0, nullptr, &error);
     nostd::unmap_file(&file);

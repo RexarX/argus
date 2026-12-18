@@ -370,6 +370,7 @@ A version 1 scene can look like this:
 {
   "version": 1,
   "environment": "meshes/room.obj",
+  "coverage": { "voxel": 0.5 },
   "optimizer": { "method": "hybrid", "seed": 17, "batch_size": 4 },
   "devices": [
     {
@@ -416,6 +417,11 @@ A version 1 scene can look like this:
   `"mesh"` with `path` and optional `solid`. The top-level
   `environment_solid` flag defaults to false and requires a watertight,
   consistently outward-oriented mesh when enabled.
+- `coverage.voxel` sets voxel edge length in metres. Optional `coverage.dims`
+  is `[x, y, z]`; omit it or use `[0, 0, 0]` to size the grid automatically
+  from environment bounds. Explicit dimensions must enclose the environment
+  with one voxel of padding on every side. The `scene_example --optimize`
+  command scores the fraction of target surface voxels seen by the LiDARs.
 - An optional device `mount` specifies allowed `triangles` in imported mesh
   order, a selected `triangle`, and barycentric `anchor: [u, v]`. Optional
   `attachment` is a local point and defaults to the device origin. The

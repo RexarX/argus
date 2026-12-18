@@ -148,6 +148,7 @@ yyjson_mut_val* record(Codec* codec, yyjson_val* node, F members) noexcept {
 }
 
 yyjson_mut_val* transfer(Codec*, yyjson_val*, Scene_Search*) noexcept;
+yyjson_mut_val* transfer(Codec*, yyjson_val*, Scene_Coverage*) noexcept;
 yyjson_mut_val* transfer(Codec*, yyjson_val*, Scene_Pattern*) noexcept;
 yyjson_mut_val* transfer(Codec*, yyjson_val*, Scene_Display*) noexcept;
 yyjson_mut_val* transfer(Codec*, yyjson_val*, Scene_Collider*) noexcept;
@@ -184,6 +185,7 @@ yyjson_mut_val* sequence(Codec* codec, yyjson_val* node,
 
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
                          Float3* value) noexcept;
+yyjson_mut_val* transfer(Codec* codec, yyjson_val* node, Uint3* value) noexcept;
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
                          Orientation* value) noexcept;
 

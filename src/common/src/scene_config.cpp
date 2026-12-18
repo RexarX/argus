@@ -66,6 +66,16 @@ yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
 }
 
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
+                         Scene_Coverage* value) noexcept {
+    return record(codec, node, [codec, value](Object* object) {
+        field(codec, object, "voxel", &value->voxel);
+        const bool has_dims =
+            value->dims.x != 0 || value->dims.y != 0 || value->dims.z != 0;
+        field(codec, object, "dims", &value->dims, false, has_dims);
+    });
+}
+
+yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
                          Scene_Pattern* value) noexcept {
     return record(codec, node, [codec, value](Object* object) {
         asset_field(codec, object, "path", &value->path, false);
@@ -203,6 +213,7 @@ yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
 }
 
 namespace {
+
 void version(Codec* codec, Object* object) noexcept {
     u64 revision = FORMAT_VERSION;
     field(codec, object, "version", &revision);
@@ -211,6 +222,7 @@ void version(Codec* codec, Object* object) noexcept {
             fail(Error::UNSUPPORTED, "Unsupported scene JSON version!");
     }
 }
+
 }
 
 yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
@@ -222,6 +234,7 @@ yyjson_mut_val* transfer(Codec* codec, yyjson_val* node,
               false);
         field(codec, object, "environment_solid", &value->environment_solid,
               false);
+        field(codec, object, "coverage", &value->coverage, false);
         field(codec, object, "optimizer", &value->search, false);
         field(codec, object, "devices", &value->devices);
     });
@@ -378,6 +391,17 @@ bool valid_search(const Scene_Search& search) noexcept {
            search.crossover <= 1 && search.batch_size > 0;
 }
 
+bool valid_coverage(const Scene_Coverage& coverage) noexcept {
+    if (!positive(coverage.voxel)) return false;
+
+    const auto dims = coverage.dims;
+    if (dims.x == 0 && dims.y == 0 && dims.z == 0) return true;
+    if (dims.x == 0 || dims.y == 0 || dims.z == 0) return false;
+
+    const u64 xy = static_cast<u64>(dims.x) * dims.y;
+    return xy <= static_cast<u64>(nostd::U32_MAX) / dims.z;
+}
+
 bool contains_id(const Scene_Config& scene, nostd::String_View id) noexcept {
     for (const auto& device : scene.devices) {
         if (nostd::to_string_view(device.id) == id) return true;
@@ -437,9 +461,9 @@ auto save_config(nostd::String_View path, F root) noexcept -> Result<void> {
             error =
                 fail(Error::OUT_OF_MEMORY, "Could not allocate scene JSON!");
         } else {
-            Codec codec{.allocator = allocator,
-                        .directory = nostd::get_parent(filename),
-                        .output    = document};
+            Codec codec = {.allocator = allocator,
+                           .directory = nostd::get_parent(filename),
+                           .output    = document};
             yyjson_mut_doc_set_root(document, root(&codec));
             error = codec.error;
             if (error == Error::NONE) {
@@ -472,7 +496,7 @@ auto save_scene_config(const Scene_Config& scene,
                        nostd::String_View path) noexcept -> Result<void> {
     const auto validation = validate_scene_config(scene);
     if (!is_success(validation)) return validation;
-    return save_config(path, [&](Codec* codec) {
+    return save_config(path, [&scene](Codec* codec) {
         auto view = scene;
         return transfer(codec, nullptr, &view);
     });
@@ -482,9 +506,9 @@ auto save_device_config(const Scene_Device_Config& config,
                         nostd::String_View path) noexcept -> Result<void> {
     if (!valid_config(config))
         return {.error = fail(Error::INVALID, "Invalid device config!")};
-    return save_config(path, [&](Codec* codec) {
+    return save_config(path, [&config](Codec* codec) {
         auto view = config;
-        return record(codec, nullptr, [&](Object* object) {
+        return record(codec, nullptr, [codec, &view](Object* object) {
             version(codec, object);
             field(codec, object, "config", &view);
         });
@@ -590,10 +614,11 @@ void destroy(Scene_Config* scene) noexcept {
 }
 
 Result<void> validate_scene_config(const Scene_Config& scene) noexcept {
-    if (!valid_asset(scene.environment) || !valid_search(scene.search)) {
-        return {.error =
-                    fail(Error::INVALID,
-                         "Invalid optimizer or missing environment asset!")};
+    if (!valid_asset(scene.environment) || !valid_search(scene.search) ||
+        !valid_coverage(scene.coverage)) {
+        return {.error = fail(Error::INVALID,
+                              "Invalid optimizer, coverage grid, or missing "
+                              "environment asset!")};
     }
 
     for (usize index = 0; index < scene.devices.size; ++index) {

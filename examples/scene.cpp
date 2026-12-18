@@ -19,7 +19,10 @@
 #include <argus/scene_placement.hpp>
 #endif
 
+#include <nostd/array.hpp>
 #include <nostd/defer.hpp>
+#include <nostd/math.hpp>
+#include <nostd/mem/allocator.hpp>
 #include <nostd/print.hpp>
 #include <nostd/slice.hpp>
 #include <nostd/string_view.hpp>
@@ -112,14 +115,132 @@ int run_scans(sim::World* world, sim::Scene_Manager* scenes,
 }
 
 #ifdef ARGUS_ENABLE_SCENE_PLACEMENT
+auto create_coverage_grid(Mesh_View mesh,
+                          const Scene_Coverage& settings) noexcept
+    -> Result<Grid> {
+    if (nostd::is_empty(mesh.vertices)) {
+        return {.error =
+                    fail(Error::INVALID,
+                         "Environment mesh has no vertices for coverage!")};
+    }
+
+    Float3 minimum = mesh.vertices[0];
+    Float3 maximum = mesh.vertices[0];
+    for (const Float3 vertex : mesh.vertices) {
+        if (!nostd::isfinite(vertex.x) || !nostd::isfinite(vertex.y) ||
+            !nostd::isfinite(vertex.z)) {
+            return {.error = fail(Error::INVALID,
+                                  "Environment has non-finite vertices!")};
+        }
+        minimum.x = nostd::min(minimum.x, vertex.x);
+        minimum.y = nostd::min(minimum.y, vertex.y);
+        minimum.z = nostd::min(minimum.z, vertex.z);
+        maximum.x = nostd::max(maximum.x, vertex.x);
+        maximum.y = nostd::max(maximum.y, vertex.y);
+        maximum.z = nostd::max(maximum.z, vertex.z);
+    }
+
+    const Float3 extent = maximum - minimum;
+    Uint3 dims          = settings.dims;
+    const f64 x =
+        nostd::ceil(static_cast<f64>(extent.x) / settings.voxel) + 2.0;
+    const f64 y =
+        nostd::ceil(static_cast<f64>(extent.y) / settings.voxel) + 2.0;
+    const f64 z =
+        nostd::ceil(static_cast<f64>(extent.z) / settings.voxel) + 2.0;
+    if (x > nostd::U32_MAX || y > nostd::U32_MAX || z > nostd::U32_MAX) {
+        return {.error = fail(Error::INVALID,
+                              "Coverage grid dimensions are too large!")};
+    }
+    if (dims.x == 0 && dims.y == 0 && dims.z == 0) {
+        dims = {.x = static_cast<u32>(x),
+                .y = static_cast<u32>(y),
+                .z = static_cast<u32>(z)};
+    } else if (dims.x < x || dims.y < y || dims.z < z) {
+        return {.error = fail(Error::INVALID,
+                              "Coverage grid dimensions must enclose "
+                              "environment with one-voxel padding!")};
+    }
+
+    const u64 xy = static_cast<u64>(dims.x) * dims.y;
+    if (xy > nostd::U32_MAX / dims.z) {
+        return {.error =
+                    fail(Error::INVALID, "Coverage grid has too many voxels!")};
+    }
+
+    const Float3 span = {.x = settings.voxel * static_cast<f32>(dims.x),
+                         .y = settings.voxel * static_cast<f32>(dims.y),
+                         .z = settings.voxel * static_cast<f32>(dims.z)};
+    if (!nostd::isfinite(span.x) || !nostd::isfinite(span.y) ||
+        !nostd::isfinite(span.z)) {
+        return {.error =
+                    fail(Error::INVALID, "Coverage grid span is too large!")};
+    }
+
+    const Float3 offset   = (span - extent) * 0.5F;
+    const Float3 grid_min = minimum - offset;
+    if (!nostd::isfinite(grid_min.x) || !nostd::isfinite(grid_min.y) ||
+        !nostd::isfinite(grid_min.z)) {
+        return {.error = fail(Error::INVALID,
+                              "Coverage grid origin is not finite!")};
+    }
+    return {.value = {.min = grid_min, .voxel = settings.voxel, .dims = dims}};
+}
+
 auto optimize_layout(Scene_Config* config, sim::Instance instance) noexcept
     -> Result<void> {
-    const Term hit_count = {
-        .metric =
-            [](const Eval& eval, void*) noexcept {
-                return static_cast<f32>(get_hit_count(eval.hits));
-            },
-        .weight = 1.0f};
+    auto environment = import_mesh(config->environment.data);
+    if (!is_success(environment)) return {.error = environment.error};
+    defer {
+        destroy(&environment.value);
+    };
+
+    const auto grid =
+        create_coverage_grid(create_view(environment.value), config->coverage);
+    if (!is_success(grid)) return {.error = grid.error};
+    auto surface =
+        surface_voxels({}, create_view(environment.value), grid.value);
+    if (!is_success(surface)) return {.error = surface.error};
+    if (nostd::is_empty(surface.value.voxels)) {
+        destroy(&surface.value);
+        return {.error = fail(Error::INVALID,
+                              "Environment has no target surface voxels!")};
+    }
+    defer {
+        destroy(&surface.value);
+    };
+
+    usize lidar_count = 0;
+    for (const auto& device : config->devices) {
+        lidar_count += device.config.kind == Scene_Device_Kind::LIDAR;
+    }
+    if (lidar_count == 0) {
+        return {.error = fail(Error::INVALID,
+                              "Coverage optimization requires a LiDAR!")};
+    }
+    nostd::Array<u8> groups = {.allocator = get_default_allocator()};
+    defer {
+        nostd::destroy(&groups);
+    };
+    if (!try_resize(&groups, lidar_count)) {
+        return {.error = fail(Error::OUT_OF_MEMORY,
+                              "Could not allocate LiDAR coverage groups!")};
+    }
+    for (u8& group : groups) {
+        group = 0;
+    }
+
+    const f32 group_weight = 1.0F;
+    Coverage coverage{.grid    = grid.value,
+                      .targets = nostd::create_slice(surface.value.voxels.data,
+                                                     surface.value.voxels.size),
+                      .groups  = nostd::create_slice(groups.data, groups.size),
+                      .group_weights = nostd::create_slice(&group_weight, 1)};
+    const Term coverage_term = {
+        .metric = coverage_metric, .user = &coverage, .weight = 1.0F};
+
+    nostd::println("Coverage grid % x % x % voxels at % m", grid.value.dims.x,
+                   grid.value.dims.y, grid.value.dims.z, grid.value.voxel);
     // prepare_scene takes optimizer.worker_count and optimizer.batch_size
     // from the loaded scene config.
     if (config->search.worker_count == 0) {
@@ -130,8 +251,10 @@ auto optimize_layout(Scene_Config* config, sim::Instance instance) noexcept
                        config->search.worker_count, config->search.batch_size);
     }
 
-    const auto prepared =
-        prepare_scene(*config, instance, {.terms = {&hit_count, 1}});
+    const auto prepared = prepare_scene(
+        *config, instance,
+        {.terms         = {&coverage_term, 1},
+         .scratch_words = scratch_words(surface.value.voxels.size, 1)});
     if (!is_success(prepared)) return {.error = prepared.error};
 
     const auto winner = optimize_scene(prepared.value);
@@ -142,7 +265,8 @@ auto optimize_layout(Scene_Config* config, sim::Instance instance) noexcept
     if (is_success(winner)) {
         error = apply_scene_winner(config, *prepared.value).error;
         if (error == Error::NONE) {
-            nostd::println("Optimized layout: % ray hits", winner.value);
+            nostd::println("Optimized layout: % coverage",
+                           winner.value * 100.0F);
         }
     }
     return {.error = error};
